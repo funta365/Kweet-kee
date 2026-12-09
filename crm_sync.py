@@ -1,4 +1,6 @@
 """Durable notifications only; Google Sheets remains authoritative. No third-party dependencies."""
+from i18n import tr
+
 import json
 from contextlib import contextmanager
 import logging
@@ -25,7 +27,7 @@ class Outbox:
         self.clock = clock
         self.send = send or self._send
         self.wake = threading.Event()
-        self.status = "CRM: готово"
+        self.status = tr("CRM: готово")
         Path(self.path).parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as c:
             c.execute("CREATE TABLE IF NOT EXISTS pending (office TEXT, year INTEGER, book TEXT, version INTEGER NOT NULL, attempts INTEGER NOT NULL DEFAULT 0, due REAL NOT NULL DEFAULT 0, PRIMARY KEY(office,year,book))")
@@ -42,7 +44,7 @@ class Outbox:
     def enqueue(self, office, year, book):
         with self.connect() as c:
             c.execute("INSERT INTO pending(office,year,book,version) VALUES(?,?,?,1) ON CONFLICT(office,year,book) DO UPDATE SET version=version+1, attempts=0, due=0", (office, year, book))
-        self.status = "CRM: ожидает отправки"
+        self.status = tr("CRM: ожидает отправки")
         self.wake.set()
 
     def _send(self, office, year, book):
@@ -75,7 +77,7 @@ class Outbox:
                     c.execute("UPDATE pending SET attempts=attempts+1,due=? WHERE office=? AND year=? AND book=? AND version=?", (self.clock() + min(300, 15 * 2 ** min(attempts, 5)), office, year, book, version))
         with self.connect() as c:
             count = c.execute("SELECT count(*) FROM pending").fetchone()[0]
-        self.status = f"CRM: ожидает синхронизации ({count})" if count else "CRM: синхронизировано"
+        self.status = tr("CRM: ожидает синхронизации ({0})").format(count) if count else tr("CRM: синхронизировано")
 
     def start(self):
         def run():
@@ -84,7 +86,7 @@ class Outbox:
                 try:
                     self.flush_once()
                 except Exception as error:
-                    self.status = "CRM: ошибка очереди, сообщите руководителю"
+                    self.status = tr("CRM: ошибка очереди, сообщите руководителю")
                     log.error("CRM queue error: %s", type(error).__name__)
                 self.wake.wait(15)
         threading.Thread(target=run, name="crm-outbox", daemon=True).start()
@@ -103,7 +105,7 @@ def initialize(settings_path, outbox_path):
         _outbox = Outbox(outbox_path, configuration)
         _outbox.start()
     except Exception as error:
-        _status = "CRM: ошибка настройки"
+        _status = tr("CRM: ошибка настройки")
         log.error("CRM configuration error: %s", type(error).__name__)
 
 
@@ -113,11 +115,11 @@ def notify(repo, office, year):
         if _outbox is not None:
             _outbox.enqueue(office, year, repo.books[year])
     except Exception as error:
-        _status = "CRM: уведомление не сохранено, сообщите руководителю"
+        _status = tr("CRM: уведомление не сохранено, сообщите руководителю")
         log.error("CRM enqueue error: %s", type(error).__name__)
 
 
 def status_text():
-    if _status.startswith("CRM: уведомление"):
-        return _status
-    return _outbox.status if _outbox else _status
+    if _status.startswith(tr("CRM: уведомление")):
+        return tr(_status)
+    return _outbox.status if _outbox else tr(_status)

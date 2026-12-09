@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -114,20 +116,20 @@ class Receipt:
         """Возвращает список проблем. Пустой список — можно сохранять."""
         problems: list[str] = []
         if not self.services:
-            problems.append("Не добавлено ни одной услуги")
+            problems.append(tr("Не добавлено ни одной услуги"))
         if self.cash < 0 or self.card < 0:
-            problems.append("Суммы оплаты не могут быть отрицательными")
+            problems.append(tr("Суммы оплаты не могут быть отрицательными"))
         if self.overpaid:
             problems.append(
-                f"Оплата превышает сумму квитанции на {format_money(self.overpaid)}"
+                tr("Оплата превышает сумму квитанции на {0}").format(format_money(self.overpaid))
             )
         if not 0 <= self.discount_percent <= 100:
-            problems.append("Скидка вне диапазона 0–100%")
+            problems.append(tr("Скидка вне диапазона 0–100%"))
         for s in self.services:
             if s.qty < 1:
-                problems.append(f"Некорректное количество для «{s.doc or s.kind}»")
+                problems.append(tr("Некорректное количество для «{0}»").format(s.doc or s.kind))
             if s.price < 0:
-                problems.append(f"Некорректная цена для «{s.doc or s.kind}»")
+                problems.append(tr("Некорректная цена для «{0}»").format(s.doc or s.kind))
         return problems
 
 

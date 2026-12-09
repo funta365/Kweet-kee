@@ -15,6 +15,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import json
 import logging
 import os
@@ -113,6 +115,10 @@ class SheetsError(Exception):
     """Любая ожидаемая проблема при работе с таблицей."""
 
 
+class MissingReferenceSheet(SheetsError):
+    """The configured book has no worksheet with the requested name."""
+
+
 class ReceiptWriteUnconfirmed(SheetsError):
     """Запись могла пройти, поэтому повторное добавление требует проверки."""
 
@@ -179,7 +185,7 @@ class Repo:
     def __init__(self, credentials_path: str, books: dict[int, str], current_year: int,
                  pending_path: str | None = None):
         if current_year not in books:
-            raise SheetsError(f"В конфиге нет книги за {current_year} год")
+            raise SheetsError(tr("В конфиге нет книги за {0} год").format(current_year))
         self._credentials_path = credentials_path
         self.books = books
         self.current_year = current_year
@@ -215,7 +221,7 @@ class Repo:
     def _book(self, year: int) -> gspread.Spreadsheet:
         book_id = self.books.get(year)
         if not book_id:
-            raise SheetsError(f"В конфиге нет книги за {year} год")
+            raise SheetsError(tr("В конфиге нет книги за {0} год").format(year))
         if book_id not in self._spreadsheets:
             try:
                 self._spreadsheets[book_id] = self.client.open_by_key(book_id)
@@ -223,14 +229,10 @@ class Repo:
                 # Google отвечает 404 и когда книги нет, и когда её не видит
                 # сервисный аккаунт, поэтому подсказываем оба варианта.
                 raise SheetsError(
-                    f"Книга за {year} год недоступна.\n"
-                    f"Идентификатор: {book_id}\n"
-                    f"Проверьте, что он верный и что книга расшарена "
-                    f"на {self.service_account_email() or 'сервисный аккаунт'} "
-                    f"с правом редактирования."
+                    tr("Книга за {0} год недоступна.\nИдентификатор: {1}\nПроверьте, что он верный и что книга расшарена на {2} с правом редактирования.").format(year, book_id, self.service_account_email() or tr("сервисный аккаунт"))
                 ) from e
             except gspread.exceptions.GSpreadException as e:
-                raise SheetsError(f"Не удалось открыть книгу за {year} год: {e}") from e
+                raise SheetsError(tr("Не удалось открыть книгу за {0} год: {1}").format(year, e)) from e
         return self._spreadsheets[book_id]
 
     def worksheet(self, office: str, year: int | None = None) -> gspread.Worksheet:
@@ -241,7 +243,7 @@ class Repo:
                 self._worksheets[key] = self._book(year).worksheet(office)
             except gspread.exceptions.WorksheetNotFound:
                 raise SheetsError(
-                    f"В книге за {year} год нет листа офиса «{office}»"
+                    tr("В книге за {0} год нет листа офиса «{1}»").format(year, office)
                 ) from None
         ws = self._worksheets[key]
         if key not in self._headers_checked:
@@ -263,9 +265,9 @@ class Repo:
         for i, name in enumerate(expected):
             got = actual[i] if i < len(actual) else ""
             if got != name:
-                problems.append(f"колонка {i + 1}: ожидается «{name}», найдено «{got}»")
+                problems.append(tr("колонка {0}: ожидается «{1}», найдено «{2}»").format(i + 1, name, got))
         raise SheetsError(
-            f"Шапка листа «{office}» ({year}) не совпадает со схемой:\n"
+            tr("Шапка листа «{0}» ({1}) не совпадает со схемой:\n").format(office, year)
             + "\n".join(problems[:10])
         )
 
@@ -280,7 +282,7 @@ class Repo:
         try:
             values = ws.batch_get(["A:A", "B:B"])
         except gspread.exceptions.GSpreadException as e:
-            raise SheetsError(f"Не удалось прочитать таблицу: {e}") from e
+            raise SheetsError(tr("Не удалось прочитать таблицу: {0}").format(e)) from e
         col_a = [row[0] if row else "" for row in values[0]] if values else []
         col_b = [row[0] if row else "" for row in values[1]] if len(values) > 1 else []
         return col_a, col_b
@@ -349,8 +351,7 @@ class Repo:
             ws, (col_a, col_b) = _retry_receipt_read(prepare)
         except (RequestConnectionError, Timeout) as e:
             raise SheetsError(
-                "Связь с Google Таблицами прервалась до записи. "
-                "Данные остались в форме. Проверьте подключение и повторите сохранение."
+                tr("Связь с Google Таблицами прервалась до записи. Данные остались в форме. Проверьте подключение и повторите сохранение.")
             ) from e
         number = self._max_number(col_a) + 1
         receipt.number = number
@@ -369,9 +370,7 @@ class Repo:
                     and 400 <= cause.code < 500 and cause.code != 408):
                 raise
             raise ReceiptWriteUnconfirmed(
-                f"Google Таблицы не подтвердили запись квитанции № {number}. "
-                "Проверьте строки по клиенту и времени в листе своего офиса, "
-                "прежде чем повторять сохранение."
+                tr("Google Таблицы не подтвердили запись квитанции № {0}. Проверьте строки по клиенту и времени в листе своего офиса, прежде чем повторять сохранение.").format(number)
             ) from e
         # Создание в журнал не пишется: квитанция и так записана в листе
         # офиса, а журнал хранит только изменения.
@@ -380,9 +379,7 @@ class Repo:
                 ws, number, first_row + int(separator), last_row)
         except Exception as e:
             raise ReceiptWriteUnconfirmed(
-                f"Строки записаны, но проверить итоговый номер квитанции № {number} "
-                "не удалось. Найдите запись по клиенту и времени в листе своего офиса "
-                "перед повторным сохранением."
+                tr("Строки записаны, но проверить итоговый номер квитанции № {0} не удалось. Найдите запись по клиенту и времени в листе своего офиса перед повторным сохранением.").format(number)
             ) from e
         finally:
             crm_sync.notify(self, receipt.office, self.current_year)
@@ -404,11 +401,10 @@ class Repo:
         """
         old, lines = self.find_receipt(office, number, year)
         if old.status == STATUS_VOIDED:
-            raise SheetsError(f"Квитанция № {number} аннулирована, менять её нельзя")
+            raise SheetsError(tr("Квитанция № {0} аннулирована, менять её нельзя").format(number))
         if lines != list(range(lines[0], lines[0] + len(lines))):
             raise SheetsError(
-                f"Строки квитанции № {number} в листе идут не подряд ({lines}). "
-                "Правка остановлена, чтобы не задеть чужие строки.")
+                tr("Строки квитанции № {0} в листе идут не подряд ({1}). Правка остановлена, чтобы не задеть чужие строки.").format(number, lines))
         new.number, new.office, new.created_at = old.number, old.office, old.created_at
         new.manager, new.status = old.manager, old.status
         problems = new.validate()
@@ -448,7 +444,7 @@ class Repo:
                     "sheetId": ws.id, "dimension": "ROWS",
                     "startIndex": lines[common] - 1, "endIndex": lines[-1]}}}]})
         except gspread.exceptions.GSpreadException as e:
-            raise SheetsError(f"Не удалось изменить квитанцию: {e}") from e
+            raise SheetsError(tr("Не удалось изменить квитанцию: {0}").format(e)) from e
 
         self._decorate(ws, lines[0], lines[0] + len(rows) - 1, False, number)
         self._journal(journal_rows(CHANGED, office, year, number, changes, who))
@@ -496,8 +492,7 @@ class Repo:
             actual = [h.strip() for h in ws.row_values(1)]
             if actual[: len(JOURNAL_HEADERS)] != JOURNAL_HEADERS:
                 raise SheetsError(
-                    f"Шапка листа «{JOURNAL_SHEET}» не совпадает со схемой: "
-                    f"ожидается {', '.join(JOURNAL_HEADERS)}")
+                    tr("Шапка листа «{0}» не совпадает со схемой: ожидается {1}").format(JOURNAL_SHEET, ', '.join(JOURNAL_HEADERS)))
         self._journal_sheet = ws
         return ws
 
@@ -599,11 +594,11 @@ class Repo:
                 table_range="A1",
             )
         except gspread.exceptions.GSpreadException as e:
-            raise SheetsError(f"Не удалось записать строки: {e}") from e
+            raise SheetsError(tr("Не удалось записать строки: {0}").format(e)) from e
         updated = result["updates"]["updatedRange"]  # 'СП-1'!A125:AB127
         numbers = [int(n) for n in re.findall(r"[A-Z]+(\d+)", updated.split("!")[-1])]
         if not numbers:
-            raise SheetsError("Google Таблицы не вернули диапазон записанных строк.")
+            raise SheetsError(tr("Google Таблицы не вернули диапазон записанных строк."))
         return numbers[0], numbers[-1]
 
     def _decorate(self, ws: gspread.Worksheet, first: int, last: int,
@@ -683,7 +678,7 @@ class Repo:
         try:
             data = ws.get_values(f"A2:{_a1_column(len(HEADERS))}")
         except gspread.exceptions.GSpreadException as e:
-            raise SheetsError(f"Не удалось прочитать книгу {year}: {e}") from e
+            raise SheetsError(tr("Не удалось прочитать книгу {0}: {1}").format(year, e)) from e
 
         idx = {name: i for i, name in enumerate(HEADERS)}
         found: dict[str, Debt] = {}
@@ -723,7 +718,7 @@ class Repo:
         try:
             data = ws.get_values(f"A2:{_a1_column(len(HEADERS))}")
         except gspread.exceptions.GSpreadException as e:
-            raise SheetsError(f"Не удалось прочитать книгу {year}: {e}") from e
+            raise SheetsError(tr("Не удалось прочитать книгу {0}: {1}").format(year, e)) from e
 
         idx = {name: i for i, name in enumerate(HEADERS)}
         rows, line_numbers = [], []
@@ -736,7 +731,7 @@ class Repo:
             rows.append(row)
             line_numbers.append(offset)
         if not rows:
-            raise SheetsError(f"Квитанция № {number} в книге {year} не найдена")
+            raise SheetsError(tr("Квитанция № {0} в книге {1} не найдена").format(number, year))
         return self._receipt_from_rows(rows, office), line_numbers
 
     @staticmethod
@@ -794,14 +789,14 @@ class Repo:
         """
         receipt, lines = self.find_receipt(debt.office, debt.number, debt.year)
         if receipt.status == STATUS_VOIDED:
-            raise SheetsError(f"Квитанция № {debt.number} аннулирована")
+            raise SheetsError(tr("Квитанция № {0} аннулирована").format(debt.number))
 
         amount = cash + card
         if amount <= 0:
-            raise SheetsError("Сумма погашения должна быть больше нуля")
+            raise SheetsError(tr("Сумма погашения должна быть больше нуля"))
         if amount > receipt.debt:
             raise SheetsError(
-                f"Сумма больше долга: долг {receipt.debt} руб., вносится {amount}"
+                tr("Сумма больше долга: долг {0} руб., вносится {1}").format(receipt.debt, amount)
             )
 
         before = {"Наличными": receipt.cash, "Картой": receipt.card,
@@ -826,7 +821,7 @@ class Repo:
         try:
             ws.batch_update(updates, value_input_option="USER_ENTERED")
         except gspread.exceptions.GSpreadException as e:
-            raise SheetsError(f"Не удалось обновить квитанцию: {e}") from e
+            raise SheetsError(tr("Не удалось обновить квитанцию: {0}").format(e)) from e
 
         if debt.year != self.current_year:
             self._add_payment_row(debt, receipt, cash, card, now)
@@ -883,7 +878,7 @@ class Repo:
         """Помечает квитанцию аннулированной. Строки остаются на месте."""
         receipt, lines = self.find_receipt(office, number, year)
         if receipt.status == STATUS_VOIDED:
-            raise SheetsError(f"Квитанция № {number} уже аннулирована")
+            raise SheetsError(tr("Квитанция № {0} уже аннулирована").format(number))
 
         ws = self.worksheet(office, year)
         idx = {name: i + 1 for i, name in enumerate(HEADERS)}
@@ -905,7 +900,7 @@ class Repo:
             # Розовый фон и зачёркивание даёт условное форматирование по статусу.
             ws.batch_update(updates, value_input_option="USER_ENTERED")
         except gspread.exceptions.GSpreadException as e:
-            raise SheetsError(f"Не удалось аннулировать квитанцию: {e}") from e
+            raise SheetsError(tr("Не удалось аннулировать квитанцию: {0}").format(e)) from e
         changes = [Change("Статус", receipt.status or STATUS_ACTIVE, STATUS_VOIDED)]
         if receipt.debt:
             changes.append(Change("Долг", money(receipt.debt), "0"))
@@ -927,9 +922,7 @@ class Repo:
         """Рабочие дни офисов. Листа нет — пустой список, будет пн-пт."""
         try:
             return self._read_dicts(OFFICE_SHEET, OFFICE_REQUIRED)
-        except SheetsError as e:
-            if f"нет листа «{OFFICE_SHEET}»" not in str(e):
-                raise
+        except MissingReferenceSheet:
             log.info("Листа «%s» нет, рабочие дни пн-пт", OFFICE_SHEET)
             return []
 
@@ -942,15 +935,15 @@ class Repo:
         try:
             ws = self._book(self.current_year).worksheet(title)
         except gspread.exceptions.WorksheetNotFound:
-            raise SheetsError(f"В книге нет листа «{title}»") from None
+            raise MissingReferenceSheet(tr("В книге нет листа «{0}»").format(title)) from None
         values = ws.get_all_values()
         if not values:
-            raise SheetsError(f"Лист «{title}» пуст")
+            raise SheetsError(tr("Лист «{0}» пуст").format(title))
         header = [h.strip() for h in values[0]]
         missing = [name for name in expected if name not in header]
         if missing:
             raise SheetsError(
-                f"В листе «{title}» не хватает колонок: {', '.join(missing)}"
+                tr("В листе «{0}» не хватает колонок: {1}").format(title, ', '.join(missing))
             )
         rows = []
         for row in values[1:]:

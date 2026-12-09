@@ -12,6 +12,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import json
 import logging
 import os
@@ -51,16 +53,16 @@ class DatePreset:
     def label(self, now: datetime, calendar: OfficeCalendar) -> str:
         """Подпись по фактической дате: в пятницу «Завтра» станет «Пн 21.09»."""
         day = calendar.add_workdays(now.date(), self.days)
-        name = {0: "Сегодня", 1: "Завтра", 2: "Послезавтра"}.get((day - now.date()).days)
+        name = {0: tr("Сегодня"), 1: tr("Завтра"), 2: tr("Послезавтра")}.get((day - now.date()).days)
         if name is None:
-            name = f"{WEEKDAYS[day.weekday()].capitalize()} {day:%d.%m}"
+            name = f"{tr(WEEKDAYS[day.weekday()]).capitalize()} {day:%d.%m}"
         return f"{name}, {self.at}"
 
     @property
     def rule(self) -> str:
         if self.days == 0:
-            return f"В день оформления к {self.at}"
-        return f"Через {self.days} раб. дн. к {self.at}"
+            return tr("В день оформления к {0}").format(self.at)
+        return tr("Через {0} раб. дн. к {1}").format(self.days, self.at)
 
     @classmethod
     def from_value(cls, value: datetime, now: datetime,

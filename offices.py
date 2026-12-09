@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import logging
 import re
 from dataclasses import dataclass, field
@@ -139,7 +141,7 @@ class OfficeCalendars:
             try:
                 workdays = parse_weekdays(days_text) or DEFAULT_WORKDAYS
             except ValueError as e:
-                self._problem(f"рабочие дни «{days_text}»: {e}")
+                self._problem(tr("рабочие дни «{0}»: {1}").format(days_text, e))
         yearly: set[tuple[int, int]] = set()
         exact: set[date] = set()
         for row in (common, own):
@@ -149,7 +151,7 @@ class OfficeCalendars:
             try:
                 found_yearly, found_exact = parse_dates(text)
             except ValueError as e:
-                self._problem(f"нерабочие даты «{text}»: {e}")
+                self._problem(tr("нерабочие даты «{0}»: {1}").format(text, e))
                 continue
             yearly |= found_yearly
             exact |= found_exact
@@ -169,14 +171,14 @@ def _parts(text: str) -> list[str]:
 def _weekday(token: str) -> int:
     key = token.strip()[:2]
     if key not in DAY_NAMES:
-        raise ValueError(f"непонятный день недели «{token}», пишите пн, вт … вс")
+        raise ValueError(tr("непонятный день недели «{0}», пишите пн, вт … вс").format(token))
     return DAY_NAMES.index(key)
 
 
 def _day_month_year(token: str) -> tuple[int, int, int | None]:
     match = _DATE.fullmatch(token.strip())
     if not match:
-        raise ValueError(f"непонятная дата «{token}», пишите 09.05 или 04.11.2027")
+        raise ValueError(tr("непонятная дата «{0}», пишите 09.05 или 04.11.2027").format(token))
     year = match[3]
     if year is not None:
         year = 2000 + int(year) if len(year) == 2 else int(year)
@@ -187,4 +189,4 @@ def _date(day: int, month: int, year: int) -> date:
     try:
         return date(year, month, day)
     except ValueError:
-        raise ValueError(f"такой даты нет: {day:02d}.{month:02d}") from None
+        raise ValueError(tr("такой даты нет: {0:02d}.{1:02d}").format(day, month)) from None

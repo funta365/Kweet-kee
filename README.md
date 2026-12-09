@@ -4,11 +4,11 @@ Kweet-kee is a Windows desktop app for running a translation bureau’s receipt 
 
 ## Try the demo
 
-Launch Kweet-kee and choose **Открыть демо**. Two fictional receipts are ready to explore. Look up receipt 1 in **Квитанции**, or open **Долги** to pay part or all of its balance. The demo writes PDFs to its own folder and skips sending jobs to a printer.
+On first launch, select **English** or **Russian**, then choose **Open demo**. Two fictional receipts are ready to explore. Look up receipt 1 in **Receipts**, or open **Debts** to pay part or all of its balance. The demo writes PDFs to its own folder and skips sending jobs to a printer.
 
-![The demo showing an outstanding balance for a fictional customer](demo-preview.png)
+![Outstanding receipts in the English demo](demo-preview.png)
 
-Choose **Настроить мой офис** on first run to start an empty office. **Настройки** is also available in the status bar. Reopen the app after changing its settings.
+Choose **Set up my office** on first run to start an empty office. **Settings** is also available in the status bar. To switch languages later, open **Settings → Company → Interface language**, save, and reopen the app.
 
 ## Make it yours
 
@@ -17,7 +17,7 @@ Choose **Настроить мой офис** on first run to start an empty off
 - Set service names and define which services use language fields. The local references editor accepts price lists, language groups, and office working calendars in JSON. The demo has examples in each section. Reusable service and due-date presets are editable in the receipt form.
 - Use local SQLite storage or enter IDs for your own Google Sheets and provide a Google service-account key file. CRM notifications are optional in Sheets mode and use a separate configuration file.
 
-Local and demo databases live in separate subfolders of `%LOCALAPPDATA%\Kweet-kee-Standalone`. The Russian app interface and its existing receipt grid are used in all modes.
+Local and demo databases live in separate subfolders of `%LOCALAPPDATA%\Kweet-kee-Standalone`. The language setting applies to all storage modes. Customer records, custom service names, and spreadsheet column names keep their original wording.
 
 ### Google Sheets setup
 
@@ -40,4 +40,4 @@ To build an installer, install Inno Setup 6 and PyInstaller 6.22.3, then run:
 .\build-installer.ps1 -Python .\.venv\Scripts\python.exe
 ```
 
-The installer is written to `dist\Kweet-kee-Demo-Setup-1.0.0-x64.exe`.
+The installer is written to `dist\Kweet-kee-Demo-Setup-1.1.0-x64.exe`.

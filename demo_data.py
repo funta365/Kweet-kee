@@ -1,4 +1,6 @@
 """Fictional records for the credential-free demo."""
+from copy import deepcopy
+
 from models import Receipt, Service
 
 DEMO_OFFICE = "Учебный офис"
@@ -22,10 +24,25 @@ DEMO_PROFILE = {
 }
 
 
-def receipts() -> list[Receipt]:
+def demo_profile(language: str) -> dict:
+    profile = deepcopy(DEMO_PROFILE)
+    if language == "en":
+        office = "Demo office"
+        profile.update(office=office, offices=[office], manager="Demo manager",
+                       office_addresses={office: ["Fictional demo data"]},
+                       business_name="Demo bureau")
+        for row, name in zip(profile["references"]["prices"],
+                             ["Passport", "Certificate", "Document"]):
+            row["Документ"] = name
+    return profile
+
+
+def receipts(office=DEMO_OFFICE) -> list[Receipt]:
+    english = office == "Demo office"
+    manager = "Demo manager" if english else "Менеджер демо"
     return [
-        Receipt(DEMO_OFFICE, "Менеджер демо", name="Демо-клиент А", cash=600,
-                services=[Service("Перевод", "Паспорт", "EN", "RU", 1600)]),
-        Receipt(DEMO_OFFICE, "Менеджер демо", name="Демо-клиент Б", card=1900,
-                services=[Service("Перевод", "Свидетельство", "RU", "EN", 1900)]),
+        Receipt(office, manager, name="Demo customer A" if english else "Демо-клиент А", cash=600,
+                services=[Service("Перевод", "Passport" if english else "Паспорт", "EN", "RU", 1600)]),
+        Receipt(office, manager, name="Demo customer B" if english else "Демо-клиент Б", card=1900,
+                services=[Service("Перевод", "Certificate" if english else "Свидетельство", "RU", "EN", 1900)]),
     ]

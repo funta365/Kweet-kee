@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor, QIntValidator
 
@@ -32,7 +34,7 @@ def fill_services(table: QTableWidget, receipt: Receipt | None) -> None:
     services = receipt.services if receipt else []
     table.setRowCount(len(services))
     for row, s in enumerate(services):
-        cells = [s.kind, s.doc, s.lang_from, s.lang_to,
+        cells = [tr(s.kind), s.doc, s.lang_from, s.lang_to,
                  str(s.price), str(s.qty), str(s.total)]
         for col, text in enumerate(cells):
             item = QTableWidgetItem(text)
@@ -46,23 +48,23 @@ class SettleDialog(QDialog):
 
     def __init__(self, debt: Debt, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"Погашение квитанции {debt.label}")
+        self.setWindowTitle(tr("Погашение квитанции {0}").format(debt.label))
         self.debt = debt
 
         grid = QGridLayout(self)
-        grid.addWidget(QLabel(f"{debt.name}, долг {money(debt.amount)}"), 0, 0, 1, 4)
+        grid.addWidget(QLabel(tr("{0}, долг {1}").format(debt.name, money(debt.amount))), 0, 0, 1, 4)
         self.cash = QLineEdit("0")
         self.card = QLineEdit("0")
         for field in (self.cash, self.card):
             field.setValidator(QIntValidator(0, 10_000_000, self))
             field.textEdited.connect(self._update)
-        grid.addWidget(QLabel("Наличными"), 1, 0)
+        grid.addWidget(QLabel(tr("Наличными")), 1, 0)
         grid.addWidget(self.cash, 1, 1)
-        grid.addWidget(QLabel("Картой"), 1, 2)
+        grid.addWidget(QLabel(tr("Картой")), 1, 2)
         grid.addWidget(self.card, 1, 3)
 
-        all_cash = QPushButton("Весь долг наличными")
-        all_card = QPushButton("Весь долг картой")
+        all_cash = QPushButton(tr("Весь долг наличными"))
+        all_card = QPushButton(tr("Весь долг картой"))
         all_cash.clicked.connect(lambda: self._all(self.cash, self.card))
         all_card.clicked.connect(lambda: self._all(self.card, self.cash))
         grid.addWidget(all_cash, 2, 0, 1, 2)
@@ -74,7 +76,7 @@ class SettleDialog(QDialog):
 
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.Ok | QDialogButtonBox.Cancel, parent=self)
-        self.buttons.button(QDialogButtonBox.Ok).setText("Погасить")
+        self.buttons.button(QDialogButtonBox.Ok).setText(tr("Погасить"))
         self.buttons.button(QDialogButtonBox.Ok).setProperty("kind", "primary")
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
@@ -89,9 +91,9 @@ class SettleDialog(QDialog):
     def _update(self, *_) -> None:
         left = self.debt.amount - self.amount
         self.remainder.setText(
-            "Долг закрывается полностью" if left == 0
-            else f"Останется долга: {money(left)}" if left > 0
-            else f"Больше долга на {money(-left)}")
+            tr("Долг закрывается полностью") if left == 0
+            else tr("Останется долга: {0}").format(money(left)) if left > 0
+            else tr("Больше долга на {0}").format(money(-left)))
         ok = self.buttons.button(QDialogButtonBox.Ok)
         ok.setEnabled(0 < self.amount <= self.debt.amount)
 
@@ -115,14 +117,14 @@ class DebtsTab(QWidget):
         layout.setContentsMargins(16, 12, 16, 12)
 
         top = QHBoxLayout()
-        self.search = QLineEdit(placeholderText="Поиск по фамилии, телефону или номеру")
-        self.refresh = QPushButton("Обновить")
+        self.search = QLineEdit(placeholderText=tr("Поиск по фамилии, телефону или номеру"))
+        self.refresh = QPushButton(tr("Обновить"))
         top.addWidget(self.search, 1)
         top.addWidget(self.refresh)
         layout.addLayout(top)
 
         self.table = QTableWidget(0, len(DEBT_COLUMNS))
-        self.table.setHorizontalHeaderLabels(DEBT_COLUMNS)
+        self.table.setHorizontalHeaderLabels([tr(label) for label in DEBT_COLUMNS])
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -136,8 +138,8 @@ class DebtsTab(QWidget):
         bottom = QHBoxLayout()
         self.summary = QLabel()
         self.summary.setProperty("role", "muted")
-        self.reprint = QPushButton("Печать копии")
-        self.settle = QPushButton("Погасить")
+        self.reprint = QPushButton(tr("Печать копии"))
+        self.settle = QPushButton(tr("Погасить"))
         self.settle.setProperty("kind", "primary")
         bottom.addWidget(self.summary)
         bottom.addStretch(1)
@@ -187,7 +189,7 @@ class DebtsTab(QWidget):
                     item.setData(Qt.UserRole, debt)
                 self.table.setItem(row, col, item)
         total = sum(d.amount for d in debts)
-        self.summary.setText(f"Квитанций: {len(debts)}, долга на {money(total)}")
+        self.summary.setText(tr("Квитанций: {0}, долга на {1}").format(len(debts), money(total)))
         self._selection_changed()
 
     def _selection_changed(self) -> None:
@@ -227,50 +229,50 @@ class ReceiptsTab(QWidget):
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(12)
 
-        search_box = QGroupBox("Найти квитанцию")
+        search_box = QGroupBox(tr("Найти квитанцию"))
         row = QHBoxLayout(search_box)
-        self.number = QLineEdit(placeholderText="Номер")
+        self.number = QLineEdit(placeholderText=tr("Номер"))
         self.number.setValidator(QIntValidator(1, 999999, self))
         self.number.setFixedWidth(120)
         self.year = QLineEdit(str(max(years) if years else ""))
         self.year.setValidator(QIntValidator(2000, 2100, self))
         self.year.setFixedWidth(90)
-        self.find = QPushButton("Найти")
+        self.find = QPushButton(tr("Найти"))
         self.find.setProperty("kind", "primary")
         row.addWidget(QLabel("№"))
         row.addWidget(self.number)
-        row.addWidget(QLabel("Год"))
+        row.addWidget(QLabel(tr("Год")))
         row.addWidget(self.year)
         row.addWidget(self.find)
         row.addStretch(1)
         layout.addWidget(search_box)
 
-        self.info = QLabel("Введите номер квитанции")
+        self.info = QLabel(tr("Введите номер квитанции"))
         self.info.setProperty("role", "muted")
         self.info.setWordWrap(True)
         layout.addWidget(self.info)
 
         self.table = QTableWidget(0, len(SERVICE_COLUMNS))
-        self.table.setHorizontalHeaderLabels(SERVICE_COLUMNS)
+        self.table.setHorizontalHeaderLabels([tr(label) for label in SERVICE_COLUMNS])
         self.table.verticalHeader().setVisible(False)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.Stretch)
         layout.addWidget(self.table, 2)
 
         actions = QHBoxLayout()
-        self.edit = QPushButton("Изменить квитанцию")
+        self.edit = QPushButton(tr("Изменить квитанцию"))
         self.edit.setProperty("kind", "primary")
-        self.edit.setToolTip("Откроет квитанцию в форме. Все изменения попадут в журнал")
-        self.copy_print = QPushButton("Печать копии")
+        self.edit.setToolTip(tr("Откроет квитанцию в форме. Все изменения попадут в журнал"))
+        self.copy_print = QPushButton(tr("Печать копии"))
         actions.addWidget(self.edit)
         actions.addWidget(self.copy_print)
         actions.addStretch(1)
         layout.addLayout(actions)
 
-        history_box = QGroupBox("История изменений")
+        history_box = QGroupBox(tr("История изменений"))
         history_layout = QVBoxLayout(history_box)
         self.history = QTableWidget(0, len(HISTORY_COLUMNS))
-        self.history.setHorizontalHeaderLabels(HISTORY_COLUMNS)
+        self.history.setHorizontalHeaderLabels([tr(label) for label in HISTORY_COLUMNS])
         self.history.verticalHeader().setVisible(False)
         self.history.setEditTriggers(QAbstractItemView.NoEditTriggers)
         # Одна строка на запись: перенос раздувал строки до одной на экран.
@@ -286,9 +288,9 @@ class ReceiptsTab(QWidget):
         layout.addWidget(history_box, 3)
 
         bottom = QHBoxLayout()
-        self.reason = QLineEdit(placeholderText="Причина аннулирования")
-        self.copy = QCheckBox("Перенести услуги в новую квитанцию")
-        self.void = QPushButton("Аннулировать")
+        self.reason = QLineEdit(placeholderText=tr("Причина аннулирования"))
+        self.copy = QCheckBox(tr("Перенести услуги в новую квитанцию"))
+        self.void = QPushButton(tr("Аннулировать"))
         self.void.setProperty("kind", "danger")
         bottom.addWidget(self.reason, 1)
         bottom.addWidget(self.copy)
@@ -323,8 +325,11 @@ class ReceiptsTab(QWidget):
         for r, row in enumerate(rows):
             row = row + [""] * (10 - len(row))
             for c, source in enumerate(HISTORY_FROM_JOURNAL):
-                item = QTableWidgetItem(row[source])
-                item.setToolTip(row[source])
+                value = row[source]
+                if c in (1, 2):
+                    value = tr(value)
+                item = QTableWidgetItem(value)
+                item.setToolTip(value)
                 if c == 1:
                     item.setForeground(QColor(colors.get(row[source], theme.ON_SURFACE)))
                     font = item.font()
@@ -344,27 +349,24 @@ class ReceiptsTab(QWidget):
         self.edit.setEnabled(active)
         self.copy_print.setEnabled(receipt is not None)
         if receipt is None:
-            self.info.setText("Введите номер квитанции")
+            self.info.setText(tr("Введите номер квитанции"))
             self.set_history([])
             return
-        status = "" if active else ". Уже аннулирована"
+        status = "" if active else tr(". Уже аннулирована")
         self.info.setText(
-            f"№ {receipt.number} от {receipt.created_at:%d.%m.%Y %H:%M}, "
-            f"{receipt.name or 'без имени'}. Итого {money(receipt.total)}, "
-            f"оплачено {money(receipt.paid)}, долг {money(receipt.debt)}{status}")
+            tr("№ {0} от {1:%d.%m.%Y %H:%M}, {2}. Итого {3}, оплачено {4}, долг {5}{6}").format(receipt.number, receipt.created_at, receipt.name or tr("без имени"), money(receipt.total), money(receipt.paid), money(receipt.debt), status))
 
     def _void_clicked(self) -> None:
         if self.receipt is None:
             return
         reason = self.reason.text().strip()
         if not reason:
-            self.info.setText("Укажите причину аннулирования")
+            self.info.setText(tr("Укажите причину аннулирования"))
             self.reason.setFocus()
             return
         confirm = QMessageBox.question(
-            self, "Аннулирование",
-            f"Аннулировать квитанцию № {self.receipt.number} "
-            f"на {money(self.receipt.total)}?\nДействие не отменяется.",
+            self, tr("Аннулирование"),
+            tr("Аннулировать квитанцию № {0} на {1}?\nДействие не отменяется.").format(self.receipt.number, money(self.receipt.total)),
             QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
         if confirm != QMessageBox.Yes:
             return

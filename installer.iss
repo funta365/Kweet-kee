@@ -4,7 +4,7 @@
 [Setup]
 AppId=Kweet-kee-Standalone-Demo
 AppName={#AppName}
-AppVersion=1.0.0
+AppVersion=1.1.0
 DefaultDirName={localappdata}\Programs\Kweet-kee-Demo
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -12,7 +12,7 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=dist
-OutputBaseFilename=Kweet-kee-Demo-Setup-1.0.0-x64
+OutputBaseFilename=Kweet-kee-Demo-Setup-1.1.0-x64
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\{#AppExe}

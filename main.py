@@ -7,6 +7,8 @@
 
 from __future__ import annotations
 
+from i18n import set_language, tr
+
 import logging
 import os
 import sys
@@ -15,7 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import QLibraryInfo, QLocale, QTimer, QTranslator
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QDialog, QInputDialog, QFileDialog, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
@@ -51,7 +53,7 @@ class MainWindow(FramelessWindow):
         self.office = config["office"]
         self.manager = config["manager"]
         # Строки журнала, не ушедшие в таблицу, ждут в файле рядом с программой.
-        models.currency = config["currency"] or "руб."
+        models.currency = tr(config["currency"] or "руб.")
         self.mode = config["mode"]
         user_data = Path(program_dir()) / self.mode
         user_data.mkdir(parents=True, exist_ok=True)
@@ -61,14 +63,14 @@ class MainWindow(FramelessWindow):
             crm_sync.initialize(config["crm_config"], user_data / "crm-outbox.sqlite3")
             years = sorted(config.books)
         else:
-            samples = demo_receipts() if self.mode == "demo" else []
+            samples = demo_receipts(self.office) if self.mode == "demo" else []
             self.repo = LocalRepo(user_data / "receipts.sqlite3", config["references"],
                                   config["start_number"], samples)
             years = self.repo.years(self.office)
         self.renderer = ReceiptRenderer(config.addresses, config["logo"],
                                         business_name=config["business_name"],
-                                        business_type=config["business_type"],
-                                        title=config["receipt_title"],
+                                        business_type=tr(config["business_type"]),
+                                        title=tr(config["receipt_title"]),
                                         copies=config["receipt_copies"],
                                         footer_paid=config["footer_paid"],
                                         footer_debt=config["footer_debt"],
@@ -79,7 +81,7 @@ class MainWindow(FramelessWindow):
         self.prices: PriceList | None = None
         self.presets = PresetStore.load(str(user_data / 'presets.json'))
 
-        self.setWindowTitle(f"{APP_NAME} — {self.office}, {self.manager}")
+        self.setWindowTitle(f"{tr(APP_NAME)} — {self.office}, {self.manager}")
         self.create_tab = CreateTab(self.office, self.manager, None, self.presets,
                                     config["service_types"], config["language_service_types"],
                                     config["format_russian_phone"])
@@ -87,9 +89,9 @@ class MainWindow(FramelessWindow):
         self.receipts_tab = ReceiptsTab(years)
 
         self.tabs = Tabs(self)
-        self.tabs.addTab(self.create_tab, "Создать")
-        self.tabs.addTab(self.debts_tab, "Долги")
-        self.tabs.addTab(self.receipts_tab, "Квитанции")
+        self.tabs.addTab(self.create_tab, tr("Создать"))
+        self.tabs.addTab(self.debts_tab, tr("Долги"))
+        self.tabs.addTab(self.receipts_tab, tr("Квитанции"))
         self.tabs.currentChanged.connect(self._tab_changed)
         QShortcut(QKeySequence("Ctrl+Tab"), self, lambda: self.tabs.step(1))
         QShortcut(QKeySequence("Ctrl+Shift+Tab"), self, lambda: self.tabs.step(-1))
@@ -104,11 +106,11 @@ class MainWindow(FramelessWindow):
         column.addWidget(self.tabs.stack, 1)
         self.setCentralWidget(central)
         self.crm_label = QLabel(self._storage_label())
-        preferences = QPushButton("Настройки")
+        preferences = QPushButton(tr("Настройки"))
         preferences.clicked.connect(self._settings)
         self.statusBar().addPermanentWidget(preferences)
         self.statusBar().addPermanentWidget(self.crm_label)
-        self.statusBar().showMessage("Загружаю прайс…")
+        self.statusBar().showMessage(tr("Загружаю прайс…"))
 
         self.create_tab.save_requested.connect(self.save_receipt)
         self.create_tab.set_output_dir(self.config.output_dir)
@@ -139,17 +141,17 @@ class MainWindow(FramelessWindow):
 
     def _storage_label(self) -> str:
         if self.mode == "sheets":
-            return "Google Таблицы · " + crm_sync.status_text()
-        return "Демонстрация · печать сохраняет PDF" if self.mode == "demo" else "Локальное хранилище"
+            return tr("Google Таблицы · ") + crm_sync.status_text()
+        return tr("Демонстрация · печать сохраняет PDF") if self.mode == "demo" else tr("Локальное хранилище")
 
     def _settings(self) -> None:
         if self.runner.busy:
-            self.statusBar().showMessage("Дождитесь завершения текущей операции", 5000)
+            self.statusBar().showMessage(tr("Дождитесь завершения текущей операции"), 5000)
             return
         next_config = Config(self.config.path, self.config.data.copy())
         if SettingsDialog(next_config, self).exec() == QDialog.Accepted:
-            QMessageBox.information(self, "Настройки",
-                                    "Настройки сохранены. Откройте программу заново для применения.")
+            QMessageBox.information(self, tr("Настройки"),
+                                    tr("Настройки сохранены. Откройте программу заново для применения."))
 
     def _failed(self, error: Exception, what: str) -> None:
         log.error("%s: %s", what, error)
@@ -166,13 +168,12 @@ class MainWindow(FramelessWindow):
             self.create_tab.set_prices(prices)
             self.renderer.short_name = prices.short
             self.statusBar().showMessage(
-                f"Прайс: {len(prices.items)} позиций, "
-                f"{len({code for group in prices.languages.values() for code in group})} языков",
+                tr("Прайс: {0} позиций, {1} языков").format(len(prices.items), len({code for group in prices.languages.values() for code in group})),
                 5000)
 
         def failed(error: Exception):
             self.statusBar().showMessage(
-                f"Прайс не загружен, цены вводятся вручную: {error}", 15000)
+                tr("Прайс не загружен, цены вводятся вручную: {0}").format(error), 15000)
 
         self.runner.submit(work, done, failed, name="prices", retries=2)
 
@@ -182,12 +183,12 @@ class MainWindow(FramelessWindow):
             self.create_tab.set_office_calendar(calendars.for_office(self.office))
             if calendars.problems:
                 self.statusBar().showMessage(
-                    "Лист «Офисы»: " + "; ".join(calendars.problems), 15000)
+                    tr("Лист «Офисы»: ") + "; ".join(calendars.problems), 15000)
 
         def failed(error: Exception):
             log.warning("Рабочие дни не загружены: %s", error)
             self.statusBar().showMessage(
-                f"Рабочие дни не загружены, считаю пн-пт: {error}", 15000)
+                tr("Рабочие дни не загружены, считаю пн-пт: {0}").format(error), 15000)
 
         self.runner.submit(
             lambda: OfficeCalendars.from_rows(self.repo.read_office_rows()),
@@ -196,7 +197,7 @@ class MainWindow(FramelessWindow):
     def save_receipt(self, receipt: Receipt, print_after: bool) -> None:
         if self.runner.busy:
             return
-        self.statusBar().showMessage("Записываю квитанцию…")
+        self.statusBar().showMessage(tr("Записываю квитанцию…"))
         self.create_tab.set_busy(True)
 
         def work():
@@ -213,22 +214,20 @@ class MainWindow(FramelessWindow):
             self.create_tab.clear()
             if path is None:
                 message = (
-                    f"Квитанция № {receipt.number} записана. "
-                    "Создать PDF не удалось. Найдите квитанцию по номеру "
-                    "во вкладке «Квитанции», чтобы распечатать копию."
+                    tr("Квитанция № {0} записана. Создать PDF не удалось. Найдите квитанцию по номеру во вкладке «Квитанции», чтобы распечатать копию.").format(receipt.number)
                 )
                 self.statusBar().showMessage(message, 12000)
-                QMessageBox.warning(self, "PDF не создан", message)
+                QMessageBox.warning(self, tr("PDF не создан"), message)
                 return
-            self._status(f"Квитанция № {receipt.number} сохранена: {path}")
+            self._status(tr("Квитанция № {0} сохранена: {1}").format(receipt.number, path))
             if print_after:
                 self._print(path)
 
         def failed(error: Exception):
             log.error("Ошибка записи квитанции", exc_info=error)
-            title = ("Запись квитанции не подтверждена"
+            title = (tr("Запись квитанции не подтверждена")
                      if isinstance(error, ReceiptWriteUnconfirmed)
-                     else "Квитанция не сохранена")
+                     else tr("Квитанция не сохранена"))
             self.statusBar().showMessage(title, 10000)
             QMessageBox.warning(self, title, str(error))
 
@@ -237,8 +236,7 @@ class MainWindow(FramelessWindow):
     def _status(self, message: str) -> None:
         """Сообщение об успехе; если журнал отложен — предупреждаем."""
         if self.repo.journal_delayed:
-            message += (" · Журнал изменений не записан из-за связи: строки сохранены "
-                        "на компьютере и уйдут при следующей записи")
+            message += (tr(" · Журнал изменений не записан из-за связи: строки сохранены на компьютере и уйдут при следующей записи"))
         self.statusBar().showMessage(message, 12000 if self.repo.journal_delayed else 8000)
 
     def flush_journal(self) -> None:
@@ -246,7 +244,7 @@ class MainWindow(FramelessWindow):
         def done(left: int):
             if left:
                 self.statusBar().showMessage(
-                    f"В журнал не ушло строк: {left}. Досылка при следующей записи", 10000)
+                    tr("В журнал не ушло строк: {0}. Досылка при следующей записи").format(left), 10000)
 
         self.runner.submit(self.repo.flush_journal, done,
                            lambda e: log.warning("Журнал не дослан: %s", e), name="journal")
@@ -254,14 +252,14 @@ class MainWindow(FramelessWindow):
     def update_receipt(self, original: Receipt, year: int, receipt: Receipt,
                        print_after: bool) -> None:
         """Правка существующей квитанции. Без повторов: вставка строк не идемпотентна."""
-        self.statusBar().showMessage(f"Сохраняю изменения квитанции № {original.number}…")
+        self.statusBar().showMessage(tr("Сохраняю изменения квитанции № {0}…").format(original.number))
 
         def work():
             updated, changes = self.repo.update_receipt(
                 self.office, year, original.number, receipt, self.manager)
             path = None
             if changes:
-                path = self._pdf_path(make_filename(updated, suffix="изменена"))
+                path = self._pdf_path(make_filename(updated, suffix=tr("изменена")))
                 self.renderer.render(updated, path)
             return updated, changes, path
 
@@ -270,15 +268,14 @@ class MainWindow(FramelessWindow):
             self.create_tab.clear()
             if not changes:
                 self.statusBar().showMessage(
-                    f"Квитанция № {updated.number}: изменений нет, ничего не записано", 8000)
+                    tr("Квитанция № {0}: изменений нет, ничего не записано").format(updated.number), 8000)
                 return
-            self._status(f"Квитанция № {updated.number} изменена, в журнал записано "
-                         f"изменений: {len(changes)}")
+            self._status(tr("Квитанция № {0} изменена, в журнал записано изменений: {1}").format(updated.number, len(changes)))
             if print_after and path:
                 self._print(path)
             self.receipts_tab.search(updated.number, year)
 
-        self.runner.submit(work, done, lambda e: self._failed(e, "Изменения не сохранены"),
+        self.runner.submit(work, done, lambda e: self._failed(e, tr("Изменения не сохранены")),
                            name="update")
 
     def edit_receipt(self, receipt: Receipt, year: int) -> None:
@@ -287,73 +284,73 @@ class MainWindow(FramelessWindow):
 
     def reprint_receipt(self, receipt: Receipt) -> None:
         def work():
-            path = self._pdf_path(make_filename(receipt, suffix="копия"))
+            path = self._pdf_path(make_filename(receipt, suffix=tr("копия")))
             self.renderer.render(receipt, path)
             return path
 
         self.runner.submit(work, self._print,
-                           lambda e: self._failed(e, "Копия не напечатана"), name="reprint")
+                           lambda e: self._failed(e, tr("Копия не напечатана")), name="reprint")
 
     def _print(self, path: str) -> None:
         """Печать уходит в рабочий поток: она может ждать принтер десятки секунд."""
         if self.mode == "demo":
-            self._status(f"Демо PDF: {path}")
+            self._status(tr("Демо PDF: {0}").format(path))
             return
-        self.statusBar().showMessage("Отправляю на печать…")
+        self.statusBar().showMessage(tr("Отправляю на печать…"))
 
         def done(result):
             if not result.ok:
-                self._failed(RuntimeError(result.message), "Печать не удалась")
+                self._failed(RuntimeError(result.message), tr("Печать не удалась"))
             elif result.needs_user_action:
-                QMessageBox.information(self, "Печать", result.message)
+                QMessageBox.information(self, tr("Печать"), result.message)
             else:
                 self.statusBar().showMessage(result.message, 5000)
 
         self.runner.submit(
             lambda: print_pdf(path, self.config["printer"] or None),
-            done, lambda e: self._failed(e, "Печать не удалась"), name="print")
+            done, lambda e: self._failed(e, tr("Печать не удалась")), name="print")
 
     def load_debts(self) -> None:
-        self.statusBar().showMessage("Читаю долги…")
+        self.statusBar().showMessage(tr("Читаю долги…"))
         self.runner.submit(
             lambda: self.repo.debts(self.office),
             lambda debts: (self.debts_tab.set_debts(debts),
                            self.statusBar().showMessage(
-                               f"Долгов: {len(debts)}", 5000)),
-            lambda e: self._failed(e, "Долги не загружены"),
+                               tr("Долгов: {0}").format(len(debts)), 5000)),
+            lambda e: self._failed(e, tr("Долги не загружены")),
             name="debts", retries=2)
 
     def settle_debt(self, debt, cash: int, card: int) -> None:
-        self.statusBar().showMessage("Провожу погашение…")
+        self.statusBar().showMessage(tr("Провожу погашение…"))
 
         def work():
             receipt = self.repo.settle_debt(debt, cash, card, self.manager)
-            path = self._pdf_path(make_filename(receipt, suffix="погашение"))
+            path = self._pdf_path(make_filename(receipt, suffix=tr("погашение")))
             self.renderer.render(receipt, path)
             return path
 
         def done(path: str):
-            self._status(f"Долг погашен: {path}")
+            self._status(tr("Долг погашен: {0}").format(path))
             self._print(path)
             self.load_debts()
 
         self.runner.submit(work, done,
-                           lambda e: self._failed(e, "Погашение не проведено"),
+                           lambda e: self._failed(e, tr("Погашение не проведено")),
                            name="settle")
 
     def reprint(self, debt) -> None:
         def work():
             receipt, _ = self.repo.find_receipt(debt.office, debt.number, debt.year)
-            path = self._pdf_path(make_filename(receipt, suffix="копия"))
+            path = self._pdf_path(make_filename(receipt, suffix=tr("копия")))
             self.renderer.render(receipt, path)
             return path
 
         self.runner.submit(work, self._print,
-                           lambda e: self._failed(e, "Копия не напечатана"),
+                           lambda e: self._failed(e, tr("Копия не напечатана")),
                            name="reprint")
 
     def find_receipt(self, number: int, year: int) -> None:
-        self.statusBar().showMessage(f"Ищу квитанцию № {number}…")
+        self.statusBar().showMessage(tr("Ищу квитанцию № {0}…").format(number))
 
         def work():
             receipt = self.repo.find_receipt(self.office, number, year)[0]
@@ -368,12 +365,12 @@ class MainWindow(FramelessWindow):
         self.runner.submit(
             work, done,
             lambda e: (self.receipts_tab.set_receipt(None),
-                       self._failed(e, "Квитанция не найдена")),
+                       self._failed(e, tr("Квитанция не найдена"))),
             name="find")
 
     def void_receipt(self, number: int, year: int, reason: str, copy: bool) -> None:
         def done(receipt: Receipt):
-            self._status(f"Квитанция № {number} аннулирована")
+            self._status(tr("Квитанция № {0} аннулирована").format(number))
             self.receipts_tab.search(number, year)
             if copy:
                 self.create_tab.clear()
@@ -387,18 +384,18 @@ class MainWindow(FramelessWindow):
         self.runner.submit(
             lambda: self.repo.void_receipt(self.office, number, year,
                                            reason, self.manager),
-            done, lambda e: self._failed(e, "Аннулирование не прошло"),
+            done, lambda e: self._failed(e, tr("Аннулирование не прошло")),
             name="void")
 
     def choose_output_dir(self) -> None:
         """Папка для PDF. Запоминается в config.json."""
         path = QFileDialog.getExistingDirectory(
-            self, "Папка для квитанций PDF", self.config.output_dir)
+            self, tr("Папка для квитанций PDF"), self.config.output_dir)
         if not path:
             return
         self.config["output_dir"] = os.path.normpath(path)
         self.create_tab.set_output_dir(self.config.output_dir)
-        self.statusBar().showMessage(f"PDF сохраняются в {self.config.output_dir}", 6000)
+        self.statusBar().showMessage(tr("PDF сохраняются в {0}").format(self.config.output_dir), 6000)
 
     def _pdf_path(self, filename: str) -> str:
         """Путь к PDF. Папку создаём: её могли удалить или не завести."""
@@ -449,10 +446,24 @@ def main() -> None:
     # Fusion честно слушает QSS и палитру. Родной стиль Windows 11 рисует
     # часть элементов по-своему, из-за чего тема выглядела бы пёстро.
     app.setStyle("Fusion")
-    install_russian(app)
 
     try:
         config = Config.load()
+        language = config["ui_language"]
+        if language not in ("en", "ru"):
+            choice, accepted = QInputDialog.getItem(
+                None, "Kweet-kee", "Interface language / Язык интерфейса",
+                ["English", "Русский"], 1 if config["mode"] or QLocale.system().name().startswith("ru") else 0,
+                False)
+            if not accepted:
+                return
+            language = "ru" if choice == "Русский" else "en"
+            config["ui_language"] = language
+        set_language(language)
+        if language == "ru":
+            install_russian(app)
+        else:
+            QLocale.setDefault(QLocale("en_GB"))
         theme.apply(app, config["theme"], config["accent"])
         theme.follow_system(app)
         if not config["mode"] and not choose_first_run(config):
@@ -462,7 +473,7 @@ def main() -> None:
             if SettingsDialog(config).exec() != QDialog.Accepted:
                 return
     except (ValueError, OSError) as error:
-        QMessageBox.critical(None, "Настройки", str(error))
+        QMessageBox.critical(None, tr("Настройки"), str(error))
         return
 
     window = MainWindow(config)

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 from datetime import datetime, time
 
 from PySide6.QtCore import (QDate, QEasingCurve, QEvent, QLocale, QObject,
@@ -289,9 +291,9 @@ class ThemeSwitch(QAbstractButton):
 
     def sync(self) -> None:
         """Положение по текущей теме, без сигналов и анимации."""
-        self.setToolTip(("Тёмная тема" if theme.DARK else "Светлая тема")
-                        + (" · как в Windows" if theme.mode() == "system" else "")
-                        + "\nПравая кнопка — как в Windows")
+        self.setToolTip((tr("Тёмная тема") if theme.DARK else tr("Светлая тема"))
+                        + (tr(" · как в Windows") if theme.mode() == "system" else "")
+                        + tr("\nПравая кнопка — как в Windows"))
         if self.isChecked() == theme.DARK:
             self.update()
             return
@@ -304,11 +306,11 @@ class ThemeSwitch(QAbstractButton):
 
     def _menu(self, point: QPoint) -> None:
         menu = QMenu(self)
-        action = menu.addAction("Как в Windows", lambda: self.modeRequested.emit("system"))
+        action = menu.addAction(tr("Как в Windows"), lambda: self.modeRequested.emit("system"))
         action.setCheckable(True)
         action.setChecked(theme.mode() == "system")
-        menu.addAction("Светлая", lambda: self.modeRequested.emit("light"))
-        menu.addAction("Тёмная", lambda: self.modeRequested.emit("dark"))
+        menu.addAction(tr("Светлая"), lambda: self.modeRequested.emit("light"))
+        menu.addAction(tr("Тёмная"), lambda: self.modeRequested.emit("dark"))
         menu.exec(self.mapToGlobal(point))
 
     def _animate(self, checked: bool) -> None:
@@ -750,7 +752,7 @@ class CalendarView(QCalendarWidget):
     def __init__(self, office: OfficeCalendar | None = None, parent: QWidget | None = None):
         super().__init__(parent)
         self.office = office or OfficeCalendar()
-        self.setLocale(QLocale(QLocale.Russian, QLocale.Russia))
+        self.setLocale(QLocale())
         self.setFirstDayOfWeek(Qt.Monday)
         self.setGridVisible(False)
         self.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
@@ -840,7 +842,7 @@ class CalendarPopup(QWidget):
         layout = QVBoxLayout(card)
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(10)
-        title = QLabel("Срок готовности")
+        title = QLabel(tr("Срок готовности"))
         title.setProperty("role", "title")
         self.summary = QLabel()
         self.summary.setProperty("role", "muted")
@@ -855,7 +857,7 @@ class CalendarPopup(QWidget):
 
         row = QHBoxLayout()
         row.setSpacing(8)
-        row.addWidget(field_label("Время"))
+        row.addWidget(field_label(tr("Время")))
         self.time = QLineEdit(f"{value:%H:%M}")
         self.time.setFixedWidth(80)
         self.time.setAlignment(Qt.AlignCenter)
@@ -868,11 +870,11 @@ class CalendarPopup(QWidget):
         layout.addLayout(row)
 
         bottom = QHBoxLayout()
-        hint = QLabel("Стрелки — день · Enter — время · Enter — готово")
+        hint = QLabel(tr("Стрелки — день · Enter — время · Enter — готово"))
         hint.setProperty("role", "caption")
-        cancel = QPushButton("Отмена")
+        cancel = QPushButton(tr("Отмена"))
         cancel.setProperty("kind", "text")
-        done = QPushButton("Готово")
+        done = QPushButton(tr("Готово"))
         done.setProperty("kind", "primary")
         bottom.addWidget(hint, 1)
         bottom.addWidget(cancel)
@@ -897,7 +899,7 @@ class CalendarPopup(QWidget):
         self.time.setProperty("error", "0" if ok else "1")
         repolish(self.time)
         if not ok:
-            self.summary.setText("Время в виде 14:30")
+            self.summary.setText(tr("Время в виде 14:30"))
             set_role(self.summary, "error")
             return
         day = self.calendar.selectedDate().toPython()
@@ -906,7 +908,7 @@ class CalendarPopup(QWidget):
             self.summary.setText(text)
             set_role(self.summary, "muted")
         else:
-            self.summary.setText("Нерабочий день · " + text)
+            self.summary.setText(tr("Нерабочий день · ") + text)
             set_role(self.summary, "warn")
 
     def _to_time(self, *_) -> None:
@@ -968,15 +970,15 @@ class ReadyField(QWidget):
         row.setSpacing(12)
 
         self.edit = QLineEdit()
-        self.edit.setPlaceholderText("завтра 14")
+        self.edit.setPlaceholderText(tr("завтра 14"))
         self.edit.setToolTip(
-            "Пусто — срок в день заполнения (бланки, ксерокопии)"
-            + "\nМожно писать словами: " + dates.EXAMPLE
-            + "\n+3 — через три рабочих дня"
-            + "\n↑ ↓ — пресеты, F4 — календарь, Enter — дальше")
+            tr("Пусто — срок в день заполнения (бланки, ксерокопии)")
+            + tr("\nМожно писать словами: ") + tr(dates.EXAMPLE)
+            + tr("\n+3 — через три рабочих дня")
+            + tr("\n↑ ↓ — пресеты, F4 — календарь, Enter — дальше"))
         self.edit.setFixedWidth(180)
         self._calendar_action = self.edit.addAction(icon("calendar"), QLineEdit.TrailingPosition)
-        self._calendar_action.setToolTip("Календарь  F4")
+        self._calendar_action.setToolTip(tr("Календарь  F4"))
         self._calendar_action.triggered.connect(self.open_calendar)
         self.setFocusProxy(self.edit)
 
@@ -1049,7 +1051,7 @@ class ReadyField(QWidget):
             return
         value = self._parse(text)
         if value is None:
-            self.summary.setText("Например: " + dates.EXAMPLE)
+            self.summary.setText(tr("Например: ") + tr(dates.EXAMPLE))
             set_role(self.summary, "caption")
         else:
             self._set_error(False)
@@ -1058,17 +1060,17 @@ class ReadyField(QWidget):
     def _show_summary(self, value: datetime) -> None:
         text = dates.describe(value, datetime.now())
         if value < datetime.now():
-            self.summary.setText("Уже прошло · " + text)
+            self.summary.setText(tr("Уже прошло · ") + text)
             set_role(self.summary, "warn")
         elif not self.office.is_workday(value.date()):
-            self.summary.setText("Нерабочий день · " + text)
+            self.summary.setText(tr("Нерабочий день · ") + text)
             set_role(self.summary, "warn")
         else:
             self.summary.setText(text)
             set_role(self.summary, "muted")
 
     def _show_empty(self) -> None:
-        self.summary.setText("В день заполнения")
+        self.summary.setText(tr("В день заполнения"))
         set_role(self.summary, "muted")
 
     def _set_error(self, error: bool) -> None:
@@ -1082,7 +1084,7 @@ class ReadyField(QWidget):
         value = self._parse(self.edit.text())
         if value is None:
             self._set_error(True)
-            self.summary.setText("Не понял дату. Например: " + dates.EXAMPLE)
+            self.summary.setText(tr("Не понял дату. Например: ") + tr(dates.EXAMPLE))
             set_role(self.summary, "error")
             return False
         self.set_value(value)
@@ -1152,13 +1154,13 @@ class ReadyField(QWidget):
             chip = Chip(preset.label(now, self.office))
             chip.setToolTip(
                 preset.rule
-                + ("\nПервый: ↓ из пустого поля" if index == 0 else "")
-                + "\nПравая кнопка — переставить или удалить")
+                + (tr("\nПервый: ↓ из пустого поля") if index == 0 else "")
+                + tr("\nПравая кнопка — переставить или удалить"))
             chip.clicked.connect(lambda _=False, p=preset: self._apply(p))
             chip.menuRequested.connect(lambda pos, i=index: self._chip_menu(i, pos))
             self.flow.addWidget(chip)
             self._chips.append(chip)
-        self.add_chip = Chip("＋ Запомнить", checkable=False, add=True)
+        self.add_chip = Chip(tr("＋ Запомнить"), checkable=False, add=True)
         self.add_chip.clicked.connect(self.remember)
         self.flow.addWidget(self.add_chip)
         self._sync_chips()
@@ -1179,11 +1181,11 @@ class ReadyField(QWidget):
         preset = self._new_preset()
         self.add_chip.setEnabled(preset is not None)
         if preset is not None:
-            self.add_chip.setToolTip(f"Добавить пресет: {preset.rule.lower()}")
+            self.add_chip.setToolTip(tr("Добавить пресет: {0}").format(preset.rule.lower()))
         elif match >= 0:
-            self.add_chip.setToolTip("Такой пресет уже есть")
+            self.add_chip.setToolTip(tr("Такой пресет уже есть"))
         else:
-            self.add_chip.setToolTip("Запомнить можно срок на рабочий день офиса")
+            self.add_chip.setToolTip(tr("Запомнить можно срок на рабочий день офиса"))
 
     def remember(self) -> None:
         preset = self._new_preset()
@@ -1195,12 +1197,12 @@ class ReadyField(QWidget):
     def _chip_menu(self, index: int, pos: QPoint) -> None:
         menu = QMenu(self)
         if index > 0:
-            menu.addAction("Поставить первым", lambda: self._move(index, 0))
-            menu.addAction("Левее", lambda: self._move(index, index - 1))
+            menu.addAction(tr("Поставить первым"), lambda: self._move(index, 0))
+            menu.addAction(tr("Левее"), lambda: self._move(index, index - 1))
         if index < len(self.presets) - 1:
-            menu.addAction("Правее", lambda: self._move(index, index + 1))
+            menu.addAction(tr("Правее"), lambda: self._move(index, index + 1))
         menu.addSeparator()
-        menu.addAction("Удалить", lambda: self._remove(index))
+        menu.addAction(tr("Удалить"), lambda: self._remove(index))
         menu.exec(pos)
 
     def _move(self, index: int, target: int) -> None:
@@ -1232,22 +1234,22 @@ class TemplateBar(QWidget):
 
     def set_names(self, names: list[str]) -> None:
         self.flow.clear()
-        title = field_label("Шаблоны")
+        title = field_label(tr("Шаблоны"))
         self.flow.addWidget(title)
         for index, name in enumerate(names):
             chip = Chip(name, checkable=False)
             shortcut = f"Alt+{index + 1} · " if index < 9 else ""
-            chip.setToolTip(shortcut + "правая кнопка — переименовать, переставить, удалить")
+            chip.setToolTip(shortcut + tr("правая кнопка — переименовать, переставить, удалить"))
             chip.clicked.connect(lambda _=False, i=index: self.applyRequested.emit(i))
             chip.menuRequested.connect(
                 lambda pos, i=index, count=len(names): self._menu(i, count, pos))
             self.flow.addWidget(chip)
-        add = Chip("＋ Сохранить шаблон", checkable=False, add=True)
-        add.setToolTip("Сохранить выделенные в таблице услуги (или все) как шаблон")
+        add = Chip(tr("＋ Сохранить шаблон"), checkable=False, add=True)
+        add.setToolTip(tr("Сохранить выделенные в таблице услуги (или все) как шаблон"))
         add.clicked.connect(self.saveRequested)
         self.flow.addWidget(add)
-        note = QLabel("Alt+1…9 — добавить шаблон" if names
-                      else "Частые услуги можно сохранить и добавлять одним нажатием")
+        note = QLabel(tr("Alt+1…9 — добавить шаблон") if names
+                      else tr("Частые услуги можно сохранить и добавлять одним нажатием"))
         note.setProperty("role", "caption")
         self.flow.addWidget(note)
         height = add.sizeHint().height()
@@ -1256,11 +1258,11 @@ class TemplateBar(QWidget):
 
     def _menu(self, index: int, count: int, pos: QPoint) -> None:
         menu = QMenu(self)
-        menu.addAction("Переименовать…", lambda: self.renameRequested.emit(index))
+        menu.addAction(tr("Переименовать…"), lambda: self.renameRequested.emit(index))
         if index > 0:
-            menu.addAction("Левее", lambda: self.moveRequested.emit(index, index - 1))
+            menu.addAction(tr("Левее"), lambda: self.moveRequested.emit(index, index - 1))
         if index < count - 1:
-            menu.addAction("Правее", lambda: self.moveRequested.emit(index, index + 1))
+            menu.addAction(tr("Правее"), lambda: self.moveRequested.emit(index, index + 1))
         menu.addSeparator()
-        menu.addAction("Удалить", lambda: self.removeRequested.emit(index))
+        menu.addAction(tr("Удалить"), lambda: self.removeRequested.emit(index))
         menu.exec(pos)

@@ -1,6 +1,8 @@
 """User settings and data paths for the standalone edition."""
 from __future__ import annotations
 
+from i18n import tr
+
 import json
 import os
 from copy import deepcopy
@@ -10,7 +12,7 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 DEFAULTS = {
-    "mode": "", "business_name": "", "business_type": "Бюро переводов",
+    "ui_language": "", "mode": "", "business_name": "", "business_type": "Бюро переводов",
     "logo": "", "currency": "руб.", "receipt_title": "Квитанция",
     "receipt_copies": 2, "footer_paid": "", "footer_debt": "", "start_number": 1,
     "print_phone": True, "print_comment": True, "print_ready_at": True, "format_russian_phone": True,
@@ -38,7 +40,7 @@ class Config:
         path = Path(program_dir()) / "profile.json"
         saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
         if not isinstance(saved, dict):
-            raise ValueError("Файл профиля должен содержать объект JSON")
+            raise ValueError(tr("Файл профиля должен содержать объект JSON"))
         return cls(str(path), {**deepcopy(DEFAULTS), **saved})
 
     def update(self, values: dict) -> None:

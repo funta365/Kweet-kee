@@ -1,6 +1,8 @@
 """SQLite storage for the same receipt and journal workflow as Sheets."""
 from __future__ import annotations
 
+from i18n import tr
+
 import json
 import sqlite3
 from contextlib import contextmanager
@@ -80,7 +82,7 @@ class LocalRepo:
         row = db.execute("SELECT payload FROM receipts WHERE office=? AND year=? AND number=?",
                          (office, year, number)).fetchone()
         if row is None:
-            raise ValueError(f"Квитанция № {number} за {year} год не найдена")
+            raise ValueError(tr("Квитанция № {0} за {1} год не найдена").format(number, year))
         return _unpack(row[0])
 
     def find_receipt(self, office: str, number: int, year: int):
@@ -111,14 +113,14 @@ class LocalRepo:
     def _active(self, db, office, year, number):
         receipt = self._get(db, office, year, number)
         if receipt.status == STATUS_VOIDED:
-            raise ValueError(f"Квитанция № {number} аннулирована")
+            raise ValueError(tr("Квитанция № {0} аннулирована").format(number))
         return receipt
 
     def settle_debt(self, debt: Debt, cash: int, card: int, who: str):
         with self._connection(write=True) as db:
             old = self._active(db, debt.office, debt.year, debt.number)
             if min(cash, card) < 0 or not 0 < cash + card <= old.debt:
-                raise ValueError(f"Введите сумму от 1 до {old.debt}")
+                raise ValueError(tr("Введите сумму от 1 до {0}").format(old.debt))
             receipt = replace(old, cash=old.cash + cash, card=old.card + card)
             receipt.paid_at = None if receipt.debt else datetime.now()
             self._write(db, receipt, debt.year, SETTLED, receipt_changes(old, receipt), who)

@@ -20,6 +20,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import os
 from dataclasses import replace
 
@@ -162,7 +164,7 @@ class CreateTab(QWidget):
         self.edit_label = QLabel()
         self.edit_label.setProperty("role", "banner")
         self.edit_label.setWordWrap(True)
-        cancel = QPushButton("Отменить правку")
+        cancel = QPushButton(tr("Отменить правку"))
         cancel.setProperty("kind", "text")
         cancel.clicked.connect(self.clear)
         row.addWidget(self.edit_label, 1)
@@ -193,45 +195,44 @@ class CreateTab(QWidget):
             self.ready.set_value(receipt.ready_at)
         self.cash.setText(str(receipt.cash))
         self.card.setText(str(receipt.card))
-        label = f"{receipt.discount_percent}%" if receipt.discount_percent else DISCOUNTS[0]
+        label = f"{receipt.discount_percent}%" if receipt.discount_percent else tr(DISCOUNTS[0])
         if self.discount.findText(label) < 0:
             self.discount.addItem(label)
         self.discount.setCurrentText(label)
 
         who = f" · {clean(receipt.name)}" if clean(receipt.name) else ""
         self.edit_label.setText(
-            f"Правка квитанции № {receipt.number} от {receipt.created_at:%d.%m.%Y %H:%M}{who}. "
-            "Изменения попадут в журнал")
+            tr("Правка квитанции № {0} от {1:%d.%m.%Y %H:%M}{2}. Изменения попадут в журнал").format(receipt.number, receipt.created_at, who))
         self.edit_banner.show()
-        self.print_button.setText("Сохранить изменения и печать  Ctrl+Enter")
-        self.pdf_button.setText("Сохранить изменения  Ctrl+S")
+        self.print_button.setText(tr("Сохранить изменения и печать  Ctrl+Enter"))
+        self.pdf_button.setText(tr("Сохранить изменения  Ctrl+S"))
         self._recalc()
         self.name.setFocus()
 
     def _exit_edit(self) -> None:
         self._edit = None
         self.edit_banner.hide()
-        self.print_button.setText("Сохранить и печать  Ctrl+Enter")
-        self.pdf_button.setText("Сохранить PDF  Ctrl+S")
+        self.print_button.setText(tr("Сохранить и печать  Ctrl+Enter"))
+        self.pdf_button.setText(tr("Сохранить PDF  Ctrl+S"))
 
     def _build_client(self) -> QGroupBox:
-        box = QGroupBox("Клиент")
+        box = QGroupBox(tr("Клиент"))
         grid = QGridLayout(box)
         grid.setHorizontalSpacing(12)
         grid.setVerticalSpacing(12)
-        self.name = QLineEdit(placeholderText="Фамилия и имя")
+        self.name = QLineEdit(placeholderText=tr("Фамилия и имя"))
         self.phone = QLineEdit(placeholderText="+7 (___) ___-__-__")
-        self.comment = QLineEdit(placeholderText="Необязательно")
+        self.comment = QLineEdit(placeholderText=tr("Необязательно"))
         for column, (label, widget) in enumerate(
-                (("ФИО", self.name), ("Телефон", self.phone),
-                 ("Комментарий", self.comment))):
+                ((tr("ФИО"), self.name), (tr("Телефон"), self.phone),
+                 (tr("Комментарий"), self.comment))):
             grid.addWidget(field_label(label), 0, column * 2)
             grid.addWidget(widget, 0, column * 2 + 1)
 
         self.ready = ReadyField(self.store.dates(self.office))
         self.ready.presetsChanged.connect(
             lambda presets: self.store.set_dates(self.office, presets))
-        grid.addWidget(field_label("Готово"), 1, 0, Qt.AlignTop | Qt.AlignLeft)
+        grid.addWidget(field_label(tr("Готово")), 1, 0, Qt.AlignTop | Qt.AlignLeft)
         grid.addWidget(self.ready, 1, 1, 1, 5)
         grid.itemAtPosition(1, 0).widget().setMinimumHeight(
             self.name.sizeHint().height())
@@ -242,7 +243,7 @@ class CreateTab(QWidget):
         if self.format_russian_phone:
             self.phone.textEdited.connect(self._format_phone)
         else:
-            self.phone.setPlaceholderText("Номер телефона")
+            self.phone.setPlaceholderText(tr("Номер телефона"))
         return box
 
     def _build_services(self) -> QGroupBox:
@@ -254,7 +255,7 @@ class CreateTab(QWidget):
         # Шапка: заголовок и подсказка справа. У подсказки постоянное место,
         # поэтому «Позиции нет в прайсе…» не раздвигает форму.
         header = QHBoxLayout()
-        title = QLabel("Услуги")
+        title = QLabel(tr("Услуги"))
         title.setObjectName("cardTitle")
         title.setProperty("role", "cardtitle")
         self.hint = HintLabel()
@@ -266,7 +267,7 @@ class CreateTab(QWidget):
 
         self.table = ServicesTable(0, 7)
         self.table.setHorizontalHeaderLabels(
-            ["Услуга", "Документ", "Язык с", "Язык на", "Цена", "Кол-во", "Сумма"])
+            [tr("Услуга"), tr("Документ"), tr("Язык с"), tr("Язык на"), tr("Цена"), tr("Кол-во"), tr("Сумма")])
         self.table.verticalHeader().setVisible(False)
         self.table.verticalHeader().setDefaultSectionSize(32)
         self.table.setShowGrid(False)
@@ -294,23 +295,25 @@ class CreateTab(QWidget):
 
         row = QHBoxLayout()
         row.setSpacing(8)
-        self.kind = Select(self.service_types)
+        self.kind = Select()
+        for kind in self.service_types:
+            self.kind.addItem(tr(kind), kind)
         self.kind.view().setMinimumWidth(260)
-        self.doc = SearchSelect(placeholder="Документ")
-        self.lang_from = SearchSelect(LANGS, strict=True, placeholder="Язык")
-        self.lang_to = SearchSelect(LANGS, strict=True, placeholder="Язык")
-        self.price = QLineEdit(placeholderText="Цена")
+        self.doc = SearchSelect(placeholder=tr("Документ"))
+        self.lang_from = SearchSelect([(code, tr(name)) for code, name in LANGS], strict=True, placeholder=tr("Язык"))
+        self.lang_to = SearchSelect([(code, tr(name)) for code, name in LANGS], strict=True, placeholder=tr("Язык"))
+        self.price = QLineEdit(placeholderText=tr("Цена"))
         self.price.setValidator(QIntValidator(0, 1_000_000, self))
         self.qty = QLineEdit("1")
         self.qty.setValidator(QIntValidator(1, 9999, self))
-        self.add_button = QPushButton("Добавить")
+        self.add_button = QPushButton(tr("Добавить"))
         self.add_button.setProperty("kind", "primary")
-        self.remove_button = QPushButton("Убрать")
+        self.remove_button = QPushButton(tr("Убрать"))
         self.remove_button.setProperty("kind", "danger")
 
         for widget, width, label in (
             (self.kind, 150, None), (self.doc, 0, None),
-            (self.lang_from, 140, "с"), (self.lang_to, 140, "на"),
+            (self.lang_from, 140, tr("с")), (self.lang_to, 140, tr("на")),
             (self.price, 96, None), (self.qty, 70, None),
         ):
             if label:
@@ -323,13 +326,13 @@ class CreateTab(QWidget):
         outer.addLayout(row)
 
 
-        self.kind.currentTextChanged.connect(self._kind_changed)
+        self.kind.currentIndexChanged.connect(lambda: self._kind_changed(self.kind.currentData()))
         for widget in (self.doc, self.lang_from, self.lang_to):
             widget.valueChanged.connect(self._suggest_price)
         self.price.textEdited.connect(self._price_edited)
         self.add_button.clicked.connect(self.add_service)
         self.remove_button.clicked.connect(self.remove_selected)
-        self._kind_changed(self.kind.currentText())
+        self._kind_changed(self.kind.currentData())
         return box
 
     def _build_payment(self) -> QGroupBox:
@@ -347,9 +350,9 @@ class CreateTab(QWidget):
         self.cash.setValidator(QIntValidator(0, 10_000_000, self))
         self.card = QLineEdit("0")
         self.card.setValidator(QIntValidator(0, 10_000_000, self))
-        self.discount = Select(DISCOUNTS)
-        self.all_cash = QPushButton("Всё наличными  F2")
-        self.all_card = QPushButton("Всё картой  F3")
+        self.discount = Select([tr(item) for item in DISCOUNTS])
+        self.all_cash = QPushButton(tr("Всё наличными  F2"))
+        self.all_card = QPushButton(tr("Всё картой  F3"))
         for button in (self.all_cash, self.all_card):
             button.setProperty("kind", "tonal")
 
@@ -361,7 +364,7 @@ class CreateTab(QWidget):
         self.debt_label.setProperty("role", "debt")
 
         header = QHBoxLayout()
-        title = QLabel("Оплата")
+        title = QLabel(tr("Оплата"))
         title.setObjectName("cardTitle")
         title.setProperty("role", "cardtitle")
         header.addWidget(title)
@@ -380,8 +383,8 @@ class CreateTab(QWidget):
 
         self.discount.setFixedWidth(130)
         for column, widget in enumerate((
-                field_label("Наличными"), self.cash, field_label("Картой"), self.card,
-                field_label("Скидка"), self.discount, self.all_cash, self.all_card)):
+                field_label(tr("Наличными")), self.cash, field_label(tr("Картой")), self.card,
+                field_label(tr("Скидка")), self.discount, self.all_cash, self.all_card)):
             grid.addWidget(widget, 1, column)
         grid.setColumnStretch(1, 1)
         grid.setColumnStretch(3, 1)
@@ -395,7 +398,7 @@ class CreateTab(QWidget):
 
     def _build_actions(self) -> QHBoxLayout:
         row = QHBoxLayout()
-        self.clear_button = QPushButton("Очистить")
+        self.clear_button = QPushButton(tr("Очистить"))
         self.clear_button.setProperty("kind", "text")
         self.folder_button = QPushButton()
         self.folder_button.setProperty("kind", "text")
@@ -405,8 +408,8 @@ class CreateTab(QWidget):
             lambda: self.folder_button.setIcon(icon("folder", theme.PRIMARY, 18)))
         self.folder_button.setIcon(icon("folder", theme.PRIMARY, 18))
         self._output_dir = ""
-        self.pdf_button = QPushButton("Сохранить PDF  Ctrl+S")
-        self.print_button = QPushButton("Сохранить и печать  Ctrl+Enter")
+        self.pdf_button = QPushButton(tr("Сохранить PDF  Ctrl+S"))
+        self.print_button = QPushButton(tr("Сохранить и печать  Ctrl+Enter"))
         self.print_button.setProperty("kind", "primary")
         row.addWidget(self.clear_button)
         row.addWidget(self.folder_button)
@@ -453,7 +456,7 @@ class CreateTab(QWidget):
         self.prices = prices
         self._refresh_languages()
         self._refresh_kinds()
-        self._kind_changed(self.kind.currentText())
+        self._kind_changed(self.kind.currentData())
 
     def _refresh_languages(self) -> None:
         """Языки из листа «Языки» дополняют и переименовывают встроенные.
@@ -463,6 +466,7 @@ class CreateTab(QWidget):
         names = dict(LANGS)
         if self.prices:
             names.update(self.prices.names)
+        names = {code: tr(name) for code, name in names.items()}
         russian = [("RU", names.pop("RU", "Русский"))]
         items = russian + sorted(names.items(), key=lambda pair: pair[1])
         for widget in (self.lang_from, self.lang_to):
@@ -479,11 +483,12 @@ class CreateTab(QWidget):
             for kind in self.prices.kinds(self.office):
                 if kind not in items:
                     items.append(kind)
-        current = self.kind.currentText()
+        current = self.kind.currentData()
         self.kind.blockSignals(True)
         self.kind.clear()
-        self.kind.addItems(items)
-        self.kind.setCurrentText(current if current in items else items[0])
+        for kind in items:
+            self.kind.addItem(tr(kind), kind)
+        self.kind.setCurrentIndex(items.index(current) if current in items else 0)
         self.kind.blockSignals(False)
 
     def _kind_changed(self, kind: str) -> None:
@@ -515,17 +520,17 @@ class CreateTab(QWidget):
         if not self.prices:
             return
         price, hint = self.prices.lookup(
-            self.office, self.kind.currentText(), self.doc.value(),
+            self.office, self.kind.currentData(), self.doc.value(),
             self.lang_from.value(), self.lang_to.value())
         self._price_is_hint = bool(hint)
         if price is None:
             self.price.setProperty("hint", "0")
-            self.hint.setText("Позиции нет в прайсе, укажите цену вручную"
+            self.hint.setText(tr("Позиции нет в прайсе, укажите цену вручную")
                               if self.doc.value() else "")
         else:
             self.price.setText(str(price))
             self.price.setProperty("hint", "1" if hint else "0")
-            self.hint.setText("Цена ориентировочная, подтвердите сумму"
+            self.hint.setText(tr("Цена ориентировочная, подтвердите сумму")
                               if hint else "")
         repolish(self.price)
 
@@ -541,14 +546,14 @@ class CreateTab(QWidget):
     def add_service(self) -> None:
         price = int(self.price.text() or 0)
         qty = int(self.qty.text() or 0)
-        kind = self.kind.currentText()
+        kind = self.kind.currentData()
         doc = self.doc.value()
         if not price or not qty:
-            self.hint.setText("Заполните цену и количество")
+            self.hint.setText(tr("Заполните цену и количество"))
             self.price.setFocus()
             return
         if self._price_is_hint:
-            self.hint.setText("Цена ориентировочная, подтвердите сумму и нажмите ещё раз")
+            self.hint.setText(tr("Цена ориентировочная, подтвердите сумму и нажмите ещё раз"))
             self._price_edited()
             self.price.setFocus()
             self.price.selectAll()
@@ -579,9 +584,9 @@ class CreateTab(QWidget):
             self.doc.setFocus()
 
     def _fill_row(self, service: Service) -> None:
-        if self.kind.findText(service.kind) < 0:
-            self.kind.addItem(service.kind)
-        self.kind.setCurrentText(service.kind)
+        if self.kind.findData(service.kind) < 0:
+            self.kind.addItem(tr(service.kind), service.kind)
+        self.kind.setCurrentIndex(self.kind.findData(service.kind))
         self.doc.set_value(service.doc)
         self.lang_from.set_value(service.lang_from)
         self.lang_to.set_value(service.lang_to)
@@ -600,10 +605,10 @@ class CreateTab(QWidget):
         if row not in {i.row() for i in self.table.selectedIndexes()}:
             self.table.selectRow(row)
         menu = QMenu(self)
-        menu.addAction("Изменить", lambda: self.edit_row(row))
-        menu.addAction("Сохранить как шаблон…", self.save_template)
+        menu.addAction(tr("Изменить"), lambda: self.edit_row(row))
+        menu.addAction(tr("Сохранить как шаблон…"), self.save_template)
         menu.addSeparator()
-        menu.addAction("Удалить", self.remove_selected)
+        menu.addAction(tr("Удалить"), self.remove_selected)
         menu.exec(self.table.viewport().mapToGlobal(point))
 
     def edit_row(self, row: int) -> None:
@@ -616,13 +621,13 @@ class CreateTab(QWidget):
         self._fill_row(service)
         self.price.setText(str(service.price))
         self._price_is_hint = False
-        self.add_button.setText("Сохранить")
-        self.hint.setText(f"Правка услуги {row + 1}. Escape — отмена")
+        self.add_button.setText(tr("Сохранить"))
+        self.hint.setText(tr("Правка услуги {0}. Escape — отмена").format(row + 1))
         self.doc.setFocus()
 
     def _stop_editing(self) -> None:
         self._editing = None
-        self.add_button.setText("Добавить")
+        self.add_button.setText(tr("Добавить"))
         self.hint.setText("")
 
     def cancel_editing(self) -> None:
@@ -645,7 +650,7 @@ class CreateTab(QWidget):
     def _fill_table(self) -> None:
         self.table.setRowCount(len(self.services))
         for row, s in enumerate(self.services):
-            cells = [s.kind, s.doc, s.lang_from, s.lang_to,
+            cells = [tr(s.kind), s.doc, s.lang_from, s.lang_to,
                      str(s.price), str(s.qty), str(s.total)]
             for col, text in enumerate(cells):
                 item = QTableWidgetItem(text)
@@ -685,7 +690,7 @@ class CreateTab(QWidget):
             self._pending_name = template.name
             self._load_pending()
         else:
-            self.hint.setText(f"Добавлен шаблон «{template.name}»")
+            self.hint.setText(tr("Добавлен шаблон «{0}»").format(template.name))
 
     def _load_pending(self) -> None:
         service = self._pending.pop(0)
@@ -693,10 +698,9 @@ class CreateTab(QWidget):
         price, _ = self._lookup(service)
         if price is None and service.price:
             self.price.setText(str(service.price))
-        left = f", дальше ещё {len(self._pending)}" if self._pending else ""
+        left = tr(", дальше ещё {0}").format(len(self._pending)) if self._pending else ""
         self.hint.setText(
-            f"Шаблон «{self._pending_name}»: проверьте цену «{service.doc or service.kind}»"
-            f" и нажмите Enter{left}")
+            tr("Шаблон «{0}»: проверьте цену «{1}» и нажмите Enter{2}").format(self._pending_name, service.doc or service.kind, left))
         self.price.setFocus()
         self.price.selectAll()
 
@@ -711,10 +715,10 @@ class CreateTab(QWidget):
         rows = sorted({i.row() for i in self.table.selectedIndexes()})
         services = [self.services[r] for r in rows] if rows else list(self.services)
         if not services:
-            self.hint.setText("Добавьте услуги в таблицу, затем сохраните их шаблоном")
+            self.hint.setText(tr("Добавьте услуги в таблицу, затем сохраните их шаблоном"))
             return
         name, ok = QInputDialog.getText(
-            self, "Новый шаблон", "Как подписать шаблон на кнопке:",
+            self, tr("Новый шаблон"), tr("Как подписать шаблон на кнопке:"),
             text=template_name(services))
         name = name.strip()
         if not ok or not name:
@@ -722,13 +726,13 @@ class CreateTab(QWidget):
         self.templates.append(ServiceTemplate(name, [replace(s) for s in services]))
         self._store_templates()
         number = len(self.templates)
-        self.hint.setText(f"Шаблон «{name}» сохранён"
-                          + (f", Alt+{number} добавляет его" if number <= 9 else ""))
+        self.hint.setText(tr("Шаблон «{0}» сохранён").format(name)
+                          + (tr(", Alt+{0} добавляет его").format(number) if number <= 9 else ""))
 
     def rename_template(self, index: int) -> None:
         template = self.templates[index]
         name, ok = QInputDialog.getText(
-            self, "Переименовать шаблон", "Новое название:", text=template.name)
+            self, tr("Переименовать шаблон"), tr("Новое название:"), text=template.name)
         if ok and name.strip():
             template.name = name.strip()
             self._store_templates()
@@ -749,12 +753,12 @@ class CreateTab(QWidget):
         parts = os.path.normpath(path).split(os.sep)
         short = os.sep.join(parts[-2:]) if len(parts) > 2 else path
         self.folder_button.setText(f"PDF: {short}")
-        self.folder_button.setToolTip(f"Квитанции PDF сохраняются в\n{path}")
+        self.folder_button.setToolTip(tr("Квитанции PDF сохраняются в\n{0}").format(path))
 
     def _folder_menu(self) -> None:
         menu = QMenu(self)
-        menu.addAction("Выбрать папку…", self.choose_folder_requested.emit)
-        open_action = menu.addAction("Открыть папку", self._open_folder)
+        menu.addAction(tr("Выбрать папку…"), self.choose_folder_requested.emit)
+        open_action = menu.addAction(tr("Открыть папку"), self._open_folder)
         open_action.setEnabled(os.path.isdir(self._output_dir))
         menu.exec(self.folder_button.mapToGlobal(self.folder_button.rect().bottomLeft()))
 
@@ -788,8 +792,7 @@ class CreateTab(QWidget):
         self.hint.setText("")
         self.cash.setFocus()
         self.cash.selectAll()
-        self._pay_hint("Enter — всё наличными. Впишите меньше — остаток предложу картой. "
-                       "Скидка — Shift+Tab… или мышью")
+        self._pay_hint(tr("Enter — всё наличными. Впишите меньше — остаток предложу картой. Скидка — Shift+Tab… или мышью"))
 
     def _cash_enter(self) -> None:
         receipt = self.build_receipt()
@@ -802,8 +805,7 @@ class CreateTab(QWidget):
         self._recalc()
         self.card.setFocus()
         self.card.selectAll()
-        self._pay_hint(f"Enter — остаток {money(receipt.total - receipt.cash)} картой. "
-                       "Впишите меньше, чтобы оставить долг")
+        self._pay_hint(tr("Enter — остаток {0} картой. Впишите меньше, чтобы оставить долг").format(money(receipt.total - receipt.cash)))
 
     def _card_enter(self) -> None:
         self._recalc()
@@ -817,9 +819,8 @@ class CreateTab(QWidget):
             self.cash.setFocus()
             self.cash.selectAll()
             return
-        debt = f"Останется долг {money(receipt.debt)} · " if receipt.debt else ""
-        self._pay_hint(debt + "Enter — сохранить и напечатать · Ctrl+S — только PDF "
-                       "· Shift+Tab — назад")
+        debt = tr("Останется долг {0} · ").format(money(receipt.debt)) if receipt.debt else ""
+        self._pay_hint(debt + tr("Enter — сохранить и напечатать · Ctrl+S — только PDF · Shift+Tab — назад"))
         self.print_button.setFocus()
 
     def _pay_hint(self, text: str, role: str = "muted") -> None:
@@ -859,15 +860,15 @@ class CreateTab(QWidget):
 
     def _recalc(self, *_) -> None:
         receipt = self.build_receipt()
-        self.total_label.setText(f"Итого: {money(receipt.total)}")
-        self.paid_label.setText(f"Оплачено: {money(receipt.paid)}")
-        self.debt_label.setText(f"Долг: {money(receipt.debt)}")
+        self.total_label.setText(tr("Итого: {0}").format(money(receipt.total)))
+        self.paid_label.setText(tr("Оплачено: {0}").format(money(receipt.paid)))
+        self.debt_label.setText(tr("Долг: {0}").format(money(receipt.debt)))
         self.debt_label.setVisible(bool(receipt.debt))
         ready = bool(self.services)
         self.print_button.setEnabled(ready)
         self.pdf_button.setEnabled(ready)
-        self.doc.setPlaceholderText("Документ · пусто + Enter — к оплате"
-                                    if ready else "Документ")
+        self.doc.setPlaceholderText(tr("Документ · пусто + Enter — к оплате")
+                                    if ready else tr("Документ"))
 
     def _format_phone(self, text: str) -> None:
         """Приводит телефон к +7 (900) 000-00-00 по мере ввода."""

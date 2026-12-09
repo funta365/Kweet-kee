@@ -18,6 +18,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import logging
 import os
 import subprocess
@@ -105,7 +107,7 @@ def default_printer() -> str | None:
 def print_pdf(path: str, printer: str | None = None, copies: int = 1) -> PrintResult:
     """Печатает PDF, перебирая доступные способы."""
     if not os.path.isfile(path):
-        return PrintResult(False, "", f"Файл не найден: {path}")
+        return PrintResult(False, "", tr("Файл не найден: {0}").format(path))
 
     printers = list_printers()
     if printers == [] and _has_win32():
@@ -123,10 +125,10 @@ def print_pdf(path: str, printer: str | None = None, copies: int = 1) -> PrintRe
         log.warning("SumatraPDF не отработала: %s", result.message)
 
     if _print_with_shell(path):
-        return PrintResult(True, BY_SHELL, "Отправлено на принтер по умолчанию")
+        return PrintResult(True, BY_SHELL, tr("Отправлено на принтер по умолчанию"))
 
     if _print_with_startfile(path):
-        return PrintResult(True, BY_STARTFILE, "Отправлено на принтер по умолчанию")
+        return PrintResult(True, BY_STARTFILE, tr("Отправлено на принтер по умолчанию"))
 
     return _open_for_manual_print(path)
 
@@ -151,13 +153,13 @@ def _print_with_sumatra(
         )
     except subprocess.TimeoutExpired:
         return PrintResult(False, BY_SUMATRA,
-                           "SumatraPDF не ответила за 25 секунд")
+                           tr("SumatraPDF не ответила за 25 секунд"))
     except OSError as e:
         return PrintResult(False, BY_SUMATRA, str(e))
     if completed.returncode != 0:
-        return PrintResult(False, BY_SUMATRA, f"код возврата {completed.returncode}")
-    where = printer or "принтер по умолчанию"
-    return PrintResult(True, BY_SUMATRA, f"Отправлено на {where}")
+        return PrintResult(False, BY_SUMATRA, tr("код возврата {0}").format(completed.returncode))
+    where = printer or tr("принтер по умолчанию")
+    return PrintResult(True, BY_SUMATRA, tr("Отправлено на {0}").format(where))
 
 
 def _print_with_shell(path: str) -> bool:
@@ -192,9 +194,9 @@ def _open_for_manual_print(path: str) -> PrintResult:
         else:
             subprocess.Popen(["xdg-open", path])
     except OSError as e:
-        return PrintResult(False, BY_MANUAL, f"Не удалось открыть файл: {e}")
+        return PrintResult(False, BY_MANUAL, tr("Не удалось открыть файл: {0}").format(e))
     return PrintResult(
         True,
         BY_MANUAL,
-        "Автоматическая печать недоступна. Квитанция открыта, нажмите Ctrl+P.",
+        tr("Автоматическая печать недоступна. Квитанция открыта, нажмите Ctrl+P."),
     )

@@ -14,6 +14,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import logging
 import os
 import sys
@@ -63,13 +65,13 @@ def register_fonts() -> None:
 
 def make_filename(receipt: Receipt, suffix: str = "") -> str:
     """Имя файла квитанции без недопустимых символов."""
-    name = (receipt.name or "Не указано").strip()
+    name = (receipt.name or tr("Не указано")).strip()
     for bad in '\\/:*?"<>|':
         name = name.replace(bad, "")
-    name = name.replace(" ", "_")[:40] or "Без_имени"
-    number = f"{receipt.number:04d}" if receipt.number else "б_н"
+    name = name.replace(" ", "_")[:40] or tr("Без_имени")
+    number = f"{receipt.number:04d}" if receipt.number else tr("б_н")
     tail = f"_{suffix}" if suffix else ""
-    return f"Квитанция_{number}_{name}{tail}.pdf"
+    return tr("Квитанция_{0}_{1}{2}.pdf").format(number, name, tail)
 
 
 class ReceiptRenderer:
@@ -137,9 +139,8 @@ class ReceiptRenderer:
             log.warning("Логотип не загружен: %s", e)
 
     def _draw_header(self, c, receipt: Receipt, x: float, top: float, w: float) -> None:
-        number = f"{receipt.number:04d}" if receipt.number else "б/н"
-        title = (f"{self.title} № {number} "
-                 f"от {receipt.created_at.strftime(DATE_FORMAT)}")
+        number = f"{receipt.number:04d}" if receipt.number else tr("б/н")
+        title = (tr("{0} № {1} от {2}").format(self.title, number, receipt.created_at.strftime(DATE_FORMAT)))
         size = self._fit(c, title, BOLD, 14, sum(COL_WIDTHS) + 60)
         c.setFont(BOLD, size)
         c.drawCentredString(x + TABLE_X + sum(COL_WIDTHS) / 2, top - 50, title)
@@ -170,18 +171,18 @@ class ReceiptRenderer:
     # --- таблица услуг -----------------------------------------------
 
     def _draw_table(self, c, receipt: Receipt, x: float, top: float) -> None:
-        head = ["Услуга", "Документ", "Язык с", "Язык на", "Цена", "Кол-во", "Сумма"]
+        head = [tr("Услуга"), tr("Документ"), tr("Язык с"), tr("Язык на"), tr("Цена"), tr("Кол-во"), tr("Сумма")]
         rows = [(head, BOLD)]
         for s in receipt.services:
-            rows.append(([s.kind, self.short_name(s.doc) if s.doc else "", s.lang_from,
+            rows.append(([tr(s.kind), self.short_name(s.doc) if s.doc else "", s.lang_from,
                            s.lang_to, format_money(s.price), str(s.qty), format_money(s.total)],
                          REGULAR))
         while len(rows) < MIN_TABLE_ROWS + 1:
             rows.append(([""] * 7, REGULAR))
         if receipt.discount_percent:
-            rows.append(([f"Скидка {receipt.discount_percent}%", "", "", "", "", "",
+            rows.append(([tr("Скидка {0}%").format(receipt.discount_percent), "", "", "", "", "",
                           format_money(-receipt.discount_amount)], REGULAR))
-        rows.append((["", "", "", "", "", "Итого:", format_money(receipt.total)], BOLD))
+        rows.append((["", "", "", "", "", tr("Итого:"), format_money(receipt.total)], BOLD))
 
         # При длинном списке ужимаем строки, чтобы таблица не залезла на поля.
         row_height = 15 if len(rows) <= 9 else max(10, int(135 / len(rows)))
@@ -193,7 +194,7 @@ class ReceiptRenderer:
             line = []
             for col, text in enumerate(row):
                 # Подпись скидки занимает шесть колонок, её не переносим.
-                width = sum(COL_WIDTHS[:6]) if text.startswith("Скидка ") else COL_WIDTHS[col]
+                width = sum(COL_WIDTHS[:6]) if text.startswith(tr("Скидка ")) else COL_WIDTHS[col]
                 text, size = self._cell(c, text, font, width, max_lines)
                 line.append(text)
                 cells.append((col, r, font, size))
@@ -231,24 +232,24 @@ class ReceiptRenderer:
 
     def _draw_fields(self, c, receipt: Receipt, x: float, top: float, w: float) -> None:
         left = [
-            ("ФИО заказчика:", receipt.name or "Не указано"),
-            ("Принято авансом:", format_money(receipt.paid)),
-            ("Наличные:", format_money(receipt.cash)),
-            ("Дата и время выполнения:",
+            (tr("ФИО заказчика:"), receipt.name or tr("Не указано")),
+            (tr("Принято авансом:"), format_money(receipt.paid)),
+            (tr("Наличные:"), format_money(receipt.cash)),
+            (tr("Дата и время выполнения:"),
              receipt.ready_at.strftime(DATE_FORMAT) if receipt.ready_at else "-"),
-            ("Дата полной оплаты:",
+            (tr("Дата полной оплаты:"),
              "-" if receipt.debt else (receipt.paid_at or receipt.created_at).strftime(DATE_ONLY)),
-            ("Комментарий:", receipt.comment or "-"),
+            (tr("Комментарий:"), receipt.comment or "-"),
         ]
         right = [
-            ("Телефон:", receipt.phone or "Не указано"),
-            ("Долг:", format_money(receipt.debt)),
-            ("Карта:", format_money(receipt.card)),
-            ("Менеджер:", receipt.manager),
+            (tr("Телефон:"), receipt.phone or tr("Не указано")),
+            (tr("Долг:"), format_money(receipt.debt)),
+            (tr("Карта:"), format_money(receipt.card)),
+            (tr("Менеджер:"), receipt.manager),
         ]
         hidden = {label for label, enabled in [
-            ("Телефон:", self.print_phone), ("Комментарий:", self.print_comment),
-            ("Дата и время выполнения:", self.print_ready_at),
+            (tr("Телефон:"), self.print_phone), (tr("Комментарий:"), self.print_comment),
+            (tr("Дата и время выполнения:"), self.print_ready_at),
         ] if not enabled}
         left = [pair for pair in left if pair[0] not in hidden]
         right = [pair for pair in right if pair[0] not in hidden]
@@ -279,12 +280,11 @@ class ReceiptRenderer:
         if custom:
             claim = [custom]
         elif receipt.debt:
-            claim = [f"Заказ принят к выполнению. "
-                     f"Ожидает полной оплаты, долг {format_money(receipt.debt)}."]
+            claim = [tr("Заказ принят к выполнению. Ожидает полной оплаты, долг {0}.").format(format_money(receipt.debt))]
         else:
             claim = [
-                "Вышеуказанные услуги, оказанные Исполнителем, выполнены надлежащим образом.",
-                "Претензий со стороны Заказчика к Исполнителю не имеется. Заказ получен.",
+                tr("Вышеуказанные услуги, оказанные Исполнителем, выполнены надлежащим образом."),
+                tr("Претензий со стороны Заказчика к Исполнителю не имеется. Заказ получен."),
             ]
         c.setFont(REGULAR, 8)
         y = y_base + 80
@@ -298,8 +298,8 @@ class ReceiptRenderer:
         c.line(x + 10, y_base + 20, x + 200, y_base + 20)
         c.line(x + 250, y_base + 20, x + 440, y_base + 20)
         c.setFont(REGULAR, 10)
-        c.drawString(x + 10, y_base + 5, "Подпись клиента")
-        c.drawString(x + 250, y_base + 5, "Подпись менеджера")
+        c.drawString(x + 10, y_base + 5, tr("Подпись клиента"))
+        c.drawString(x + 250, y_base + 5, tr("Подпись менеджера"))
 
     # --- вспомогательное ---------------------------------------------
 

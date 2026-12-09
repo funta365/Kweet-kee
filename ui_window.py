@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import ctypes
 import logging
 import sys
@@ -83,7 +85,7 @@ class TitleBar(QWidget):
         row = QHBoxLayout(self)
         row.setContentsMargins(18, 0, 0 if WINDOWS else 16, 0)
         row.setSpacing(10)
-        name = QLabel("Квит-ки")
+        name = QLabel(tr("Квит-ки"))
         name.setProperty("role", "app-name")
         details = QLabel(subtitle)
         details.setProperty("role", "caption")
@@ -102,9 +104,9 @@ class TitleBar(QWidget):
             controls = QHBoxLayout()  # кнопки окна вплотную, как у Windows
             controls.setSpacing(0)
             row.addLayout(controls)
-            for kind, tip, slot in (("minimize", "Свернуть", window.showMinimized),
-                                    ("maximize", "Развернуть", self.toggle_maximized),
-                                    ("close", "Закрыть", window.close)):
+            for kind, tip, slot in (("minimize", tr("Свернуть"), window.showMinimized),
+                                    ("maximize", tr("Развернуть"), self.toggle_maximized),
+                                    ("close", tr("Закрыть"), window.close)):
                 button = QToolButton()
                 button.setProperty("kind", "window-close" if kind == "close" else "window")
                 button.setAutoRaise(True)
@@ -133,7 +135,7 @@ class TitleBar(QWidget):
             button.setIcon(current)
             button.setIconSize(QSize(16, 16))
         if "maximize" in self.buttons:
-            self.buttons["maximize"].setToolTip("Восстановить" if maximized else "Развернуть")
+            self.buttons["maximize"].setToolTip(tr("Восстановить") if maximized else tr("Развернуть"))
 
     def is_drag_area(self, pos) -> bool:
         """Тянуть окно можно за всё, кроме кнопок."""

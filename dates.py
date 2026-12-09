@@ -15,17 +15,20 @@
 
 from __future__ import annotations
 
+from i18n import tr
+
 import re
 from datetime import date, datetime, time, timedelta
 
 DISPLAY = "%d.%m.%Y %H:%M"
 
-WORDS = {"сегодня": 0, "завтра": 1, "послезавтра": 2}
+WORDS = {"сегодня": 0, "завтра": 1, "послезавтра": 2, "today": 0, "tomorrow": 1, "overmorrow": 2}
 WEEKDAYS = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
 # Начала названий дней недели. «по» — понедельник, «послезавтра»
 # проверяется раньше и начинается с трёх букв.
 WEEKDAY_PREFIXES = {"пн": 0, "по": 0, "вт": 1, "ср": 2, "чт": 3, "че": 3,
-                    "пт": 4, "пя": 4, "сб": 5, "су": 5, "вс": 6, "во": 6}
+                    "пт": 4, "пя": 4, "сб": 5, "су": 5, "вс": 6, "во": 6,
+                    "mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
 MONTHS = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля",
           "августа", "сентября", "октября", "ноября", "декабря"]
 
@@ -62,7 +65,7 @@ def parse(text: str, now: datetime, default_time: time,
     calendar — рабочие дни офиса (offices.OfficeCalendar): с ним «+3»
     считается в рабочих днях. Слова и числа понимаются буквально.
     """
-    tokens = text.lower().replace("ё", "е").replace(",", " ").split()
+    tokens = text.lower().replace("day after tomorrow", "overmorrow").replace("ё", "е").replace(",", " ").split()
     if not tokens:
         return None
     day: date | None = None
@@ -135,8 +138,8 @@ def _safe(build) -> date | None:
 def describe(value: datetime, now: datetime) -> str:
     """«Завтра · вт 15 сентября · 14:00»."""
     shift = (value.date() - now.date()).days
-    relative = {-1: "Вчера", 0: "Сегодня", 1: "Завтра", 2: "Послезавтра"}.get(shift)
-    day = f"{WEEKDAYS[value.weekday()]} {value.day} {MONTHS[value.month - 1]}"
+    relative = {-1: tr("Вчера"), 0: tr("Сегодня"), 1: tr("Завтра"), 2: tr("Послезавтра")}.get(shift)
+    day = f"{tr(WEEKDAYS[value.weekday()])} {value.day} {tr(MONTHS[value.month - 1])}"
     if value.year != now.year:
         day += f" {value.year}"
     parts = [relative, day] if relative else [day]
