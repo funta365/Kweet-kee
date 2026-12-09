@@ -1,0 +1,10 @@
+{
+  "url": "https://example.invalid/receipt-sync",
+  "clients": [
+    {
+      "office": "Example office",
+      "spreadsheet_id": "replace_with_your_spreadsheet_id",
+      "token": "replace_with_your_own_token"
+    }
+  ]
+}
